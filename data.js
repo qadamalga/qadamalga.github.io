@@ -114,8 +114,6 @@ const OPPS = [
     title: { ru: "Специалист по сервису оборудования", kk: "Жабдық сервисі маманы" }, addr: "ул. Таттимбета, 18/2А", src: "https://karaganda.hh.kz/vacancy/137883972" },
   { id: 'h07', pub: '03.12.2026', type: 'job', tags: ['tech',  'it'], dist: 'old', exp: 'none', sched: ['full'], perks: [], pay: 200000, payTo: 400000, per: 'month', net: true, phone: '', company: "almaPLUS (Алма Телекоммуникейшнс)",
     title: { ru: "Техник сервисного центра", kk: "Сервис орталығының технигі" }, addr: "ул. Карла Маркса, 5", src: "https://karaganda.hh.kz/vacancy/139305658" },
-  { id: 'h08', pub: '13.11.2026', type: 'job', tags: ['it',  'tech'], dist: 'uv', exp: 'none', sched: ['full'], perks: [], pay: 180000, payTo: 250000, per: 'month', net: true, phone: '', company: "Access Point",
-    title: { ru: "Инженер по радиооборудованию", kk: "Радиожабдық инженері" }, addr: "пр. Строителей, 4", src: "https://karaganda.hh.kz/vacancy/139466239" },
   { id: 'h09', pub: '11.12.2026', type: 'job', tags: ['industry',  'tech'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 500000, payTo: 0, per: 'month', net: true, phone: '', company: "КАЗПРОМКРАН",
     title: { ru: "Сервисный инженер (краны и подъёмное оборудование)", kk: "Сервистік инженер (крандар және көтеру жабдығы)" }, addr: "ул. Гоголя, 31", src: "https://karaganda.hh.kz/vacancy/140061242" },
   { id: 'h10', pub: '02.12.2026', type: 'job', tags: ['tech'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 0, payTo: 0, per: 'month', net: null, phone: '', company: "Витанова",
