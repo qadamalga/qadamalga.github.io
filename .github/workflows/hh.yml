@@ -1,0 +1,37 @@
+# Раз в день обновляет vacancies.json через официальный API hh.ru (tools/hh_update.py).
+# Нужны секреты репозитория: HH_CLIENT_ID, HH_CLIENT_SECRET (или HH_APP_TOKEN) и HH_USER_AGENT.
+# Пока ключей нет, скрипт ничего не меняет, и сайт показывает срез из data.js.
+name: Обновить вакансии hh.kz
+on:
+  schedule:
+    - cron: '0 3 * * *'   # 08:00 по Казахстану
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: hh-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Получить вакансии
+        env:
+          HH_CLIENT_ID: ${{ secrets.HH_CLIENT_ID }}
+          HH_CLIENT_SECRET: ${{ secrets.HH_CLIENT_SECRET }}
+          HH_APP_TOKEN: ${{ secrets.HH_APP_TOKEN }}
+          HH_USER_AGENT: ${{ secrets.HH_USER_AGENT }}
+        run: python3 tools/hh_update.py
+      - name: Сохранить, если что-то изменилось
+        run: |
+          if [ -n "$(git status --porcelain vacancies.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add vacancies.json
+            git commit -m "Обновлены вакансии hh.kz"
+            git push
+          else
+            echo "Без изменений"
+          fi

@@ -1,0 +1,15 @@
+{
+  "name": "Qadam — первая работа в Караганде",
+  "short_name": "Qadam",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007a99",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

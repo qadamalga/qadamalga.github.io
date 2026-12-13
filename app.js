@@ -1,0 +1,1317 @@
+/* =========================================================
+   ЛОГИКА САЙТА
+   1. Хранилище (только на телефоне)
+   2. Переводы
+   3. Подбор: как считается совпадение
+   4. Экраны: главная, тест, подборка, карточка, заявки, путь, ещё
+   5. Запуск
+   ========================================================= */
+{
+const KEY = 'youthera_v2'; // v2: сайт для выпускников 18+
+const $ = (s) => document.querySelector(s);
+const view = $('#view');
+
+/* ---------- 1. Хранилище ---------- */
+function load() {
+  const empty = { lang: 'ru', theme: '', profile: null, apps: [], log: [], did: newDid(), tests: [], run: null };
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && typeof d === 'object') return Object.assign(empty, d, { apps: Array.isArray(d.apps) ? d.apps : [], log: Array.isArray(d.log) ? d.log : [], tests: Array.isArray(d.tests) ? d.tests : [] });
+  } catch (e) {}
+  return empty;
+}
+// Анонимный код устройства для отчёта: случайный, ни с чем не связан
+function newDid() { return 'D' + Math.random().toString(36).slice(2, 8).toUpperCase(); }
+let S = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+/* Журнал действий (цифровой след). Хранится только на телефоне.
+   Имя и номер телефона в журнал НЕ пишутся. Храним последние 1000 действий. */
+function logEv(a, d) {
+  const e = { ts: Date.now(), a, d: d == null ? '' : String(d).slice(0, 60) };
+  S.log.push(e);
+  if (S.log.length > 1000) S.log.splice(0, S.log.length - 1000);
+  save();
+  testHook(e); // режим проверки: засчитывает задачу по действию
+}
+
+/* ---------- 2. Переводы ---------- */
+function t(key, vars) {
+  let s = T[S.lang][key];
+  if (s === undefined) s = T.ru[key];
+  if (s === undefined) return key;
+  if (typeof s === 'string' && vars) {
+    for (const k in vars) s = s.split('{' + k + '}').join(vars[k]);
+  }
+  return s;
+}
+const L = (obj) => (obj ? obj[S.lang] || obj.ru : '');
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ');
+function today() {
+  const d = new Date();
+  return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+}
+const town = () => L(CONFIG.town);
+const townIn = () => L(CONFIG.townIn);
+
+/* ---------- 3. Подбор ----------
+   Баллы для каждой возможности:
+   +3 за каждый совпавший интерес (не больше двух)
+   +0..2 если формат помогает цели (таблица GOAL_TYPES)
+   +1 если подходит по опыту, иначе −2 (нужен опыт, а у человека его нет)
+   +1 если подходит график, иначе −1
+   Процент = баллы / максимум, возможный для этого профиля, не больше 99. */
+const GOAL_TYPES = {
+  job:    { job: 2, intern: 1 },
+  intern: { intern: 2, job: 1 },
+  part:   { task: 2, job: 1 }
+};
+
+function score(o, p) {
+  if (!p) return { s: 0, max: 0, pct: 0, why: [], parts: [] };
+  const parts = []; // { txt, pts } — расшифровка для экрана «Как посчитано»
+  const hit = o.tags.filter((d) => p.dirs.includes(d)).slice(0, 2);
+  hit.forEach((d) => parts.push({ txt: t('calcDir', { d: L(DIRS[d]) }), pts: 3, why: t('whyDir', { d: L(DIRS[d]) }) }));
+  const goal = t('a2')[p.goal];
+  const g = (GOAL_TYPES[p.goal] || {})[o.type] || 0;
+  parts.push({ txt: t(g ? 'calcGoal' : 'calcGoalNo', { g: goal }), pts: g, why: g ? t('whyGoal', { g: goal }) : '' });
+  const expOk = o.exp === 'none' || p.exp === 'some';
+  parts.push({ txt: t(expOk ? 'calcExp' : 'calcExpNo'), pts: expOk ? 1 : -2, why: expOk ? t(o.exp === 'none' ? 'whyNoExp' : 'whyExp') : '' });
+  const schOk = o.sched.includes(p.sched);
+  const st = t('a4')[p.sched].toLowerCase();
+  parts.push({ txt: t(schOk ? 'calcTime' : 'calcTimeNo', { t: st }), pts: schOk ? 1 : -1, why: schOk ? t('whyTime', { t: st }) : '' });
+  const s = parts.reduce((sum, x) => sum + x.pts, 0);
+  // максимум для этого профиля: интересы (до двух по 3) + цель 2 + опыт 1 + график 1
+  const max = 3 * Math.min(2, p.dirs.length) + 2 + 1 + 1;
+  const pct = Math.max(0, Math.min(99, Math.round((s / max) * 100)));
+  return { s, max, pct, why: parts.filter((x) => x.why).map((x) => x.why), parts };
+}
+
+function ranked() {
+  return OPPS.map((o) => ({ o, r: score(o, S.profile) }))
+    .sort((a, b) => b.r.s - a.r.s);
+}
+
+/* ---------- Общие куски разметки ---------- */
+function payText(o, full) {
+  if (!o.pay && !o.payTo) return t('payNA');
+  let s = o.pay && o.payTo ? money(o.pay) + ' – ' + money(o.payTo) + ' ₸' : o.pay ? t('pay', { sum: money(o.pay) }) : t('payUpTo', { sum: money(o.payTo) });
+  if (o.per === 'shift') s += ' ' + t('perShift');
+  if (full && o.net !== null && o.net !== undefined) s += ', ' + t(o.net ? 'payNet' : 'payGross');
+  return s;
+}
+// Описание: своё (у госпрограммы) или собранное из данных вакансии
+function descText(o) {
+  if (o.desc) return L(o.desc);
+  return t('descHh', { exp: t('expVal')[o.exp].toLowerCase(), sched: o.sched.map((k) => t('a4')[k].toLowerCase()).join(', ') });
+}
+function card(o, r) {
+  const pct = S.profile ? `<span class="pct">${esc(t('match', { p: r.pct }))}</span>` : '';
+  const why = r.why.length ? `<p class="why">${esc(r.why.slice(0, 2).join(' · '))}</p>` : '';
+  const sent = S.apps.some((a) => a.opp === o.id) ? `<span class="tag ok">${esc(t('st').sent)}</span>` : '';
+  return `<a class="card" href="#opp-${esc(o.id)}">
+    <span class="row">${badge(TYPES[o.type].group, 18)}<span class="tag">${esc(L(TYPES[o.type]))}</span>${pct}${sent}</span>
+    <strong>${esc(L(o.title))}</strong>
+    <span class="org">${esc(L(o.org))} · ${esc(L(DISTRICTS[o.dist]))} · ${esc(payText(o))}</span>
+    ${why}</a>`;
+}
+function waLink(phone, text) {
+  const p = String(phone || '').replace(/\D/g, '');
+  return 'https://wa.me/' + p + '?text=' + encodeURIComponent(text);
+}
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function copy(text) {
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    toast(ok ? t('copied') : t('copyFail'));
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => toast(t('copied')), fallback);
+  } catch (e) { fallback(); }
+}
+function newCode() {
+  let c;
+  do { c = 'Y' + String(Math.floor(1000 + Math.random() * 9000)); }
+  while (S.apps.some((a) => a.code === c));
+  return c;
+}
+
+/* ---------- 4. Экраны ---------- */
+
+// Значки форматов: вакансия — портфель, стажировка — шапка выпускника, подработка — молния
+const GLYPH = {
+  job: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  intern: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/>',
+  trial: '<path d="M3 21V10l5 3V10l5 3V5h4l1 16zM3 21h18"/>',
+  task: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'
+};
+const glyphDefs = () => `<defs>${Object.keys(GLYPH).map((g) => `<g id="gl-${g}">${GLYPH[g]}</g>`).join('')}</defs>`;
+// Маленький значок для чипов и карточек
+function badge(g, size) {
+  return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="${GROUPS[g].color}"/><g transform="translate(5.4 5.4) scale(.55)" class="gly">${GLYPH[g]}</g></svg>`;
+}
+
+/* Карта (главный экран) */
+let mapGroup = 'all';
+let mapDist = null;
+let mapSel = null;
+const FULL = { x: 0, y: 0, w: MAPBG.w, h: MAPBG.h };
+
+// Точки внутри района раскладываются по спирали, чтобы не накладывались
+function positions() {
+  const pos = {};
+  const count = {};
+  OPPS.forEach((o) => {
+    const d = DISTRICTS[o.dist] || DISTRICTS.center;
+    const i = count[o.dist] = (count[o.dist] || 0) + 1;
+    const ang = i * 2.4;
+    const rad = 15 * Math.sqrt(i - 1);
+    pos[o.id] = { x: d.x + Math.cos(ang) * rad, y: d.y + Math.sin(ang) * rad * 0.8 };
+  });
+  return pos;
+}
+function mapBox() {
+  if (!mapDist) return FULL;
+  const d = DISTRICTS[mapDist];
+  const w = 180, h = Math.round(180 * FULL.h / FULL.w);
+  return { x: Math.max(0, Math.min(FULL.w - w, d.x - w / 2)), y: Math.max(0, Math.min(FULL.h - h, d.y - h / 2)), w, h };
+}
+function svgMap() {
+  const box = mapBox();
+  const k = box.w / 400; // при приближении точки остаются того же размера на экране
+  const pos = positions();
+  const all = ranked();
+  const rank = {};
+  if (S.profile) all.filter(({ r }) => r.s >= 3).slice(0, 3).forEach(({ o }, i) => { rank[o.id] = i + 1; });
+  // Сколько точек в каждом районе: от этого зависит, где поставить подпись
+  const cnt = {};
+  OPPS.forEach((o) => { cnt[o.dist] = (cnt[o.dist] || 0) + 1; });
+  const fs = 10.5 * k * (mapDist ? 1.5 : 1);
+  const labels = []; // подписи рисуются поверх точек, но не перехватывают нажатия
+  const zones = Object.keys(DISTRICTS).map((key) => {
+    const d = DISTRICTS[key];
+    const on = mapDist === key ? ' on' : '';
+    const spread = 15 * Math.sqrt(Math.max(0, (cnt[key] || 1) - 1));
+    const name = L(d);
+    const w = name.length * fs * 0.6 + 12 * k;
+    let lx = d.x, ly = d.y - Math.min(spread, 16) - 26 * k, anchor = 'middle';
+    if (d.lp === 'r') { lx = d.x + spread + 12 * k; ly = d.y - 8 * k; anchor = 'start'; }
+    if (ly < fs + 4) ly = d.y + spread + fs + 6 * k; // у верхнего края подпись уходит под точки
+    const rx = anchor === 'start' ? lx - 6 * k : lx - w / 2;
+    labels.push(`<text class="lbl${on}" x="${lx}" y="${ly}" text-anchor="${anchor}" style="font-size:${fs}px;stroke-width:${3.5 * k}px">${esc(name)}</text>`);
+    return `<g class="zone${on}" data-d="${key}" role="button" aria-label="${esc(name)}">
+      <rect class="hit" x="${rx}" y="${ly - fs - 6 * k}" width="${w}" height="${fs + 14 * k}" rx="${6 * k}"/></g>`;
+  }).join('');
+  const marks = all.filter(({ o }) => (mapGroup === 'all' || TYPES[o.type].group === mapGroup))
+    .reverse() // лучшие рисуются последними, поверх остальных
+    .map(({ o, r }) => {
+      const p = pos[o.id];
+      const n = rank[o.id];
+      const g = TYPES[o.type].group;
+      const dim = S.profile && r.s < 3 ? ' dim' : '';
+      const sel = mapSel === o.id ? ' sel' : '';
+      const sc = k * (sel ? 1.3 : n ? 1.15 : 0.95);
+      return `<g class="mk${dim}${sel}" data-id="${esc(o.id)}" role="button" tabindex="0" aria-label="${esc(L(o.title))}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${sc.toFixed(3)})">
+        <circle class="hit" cx="0" cy="-12" r="17"/>
+        <ellipse class="shadow" cx="0" cy="0" rx="4.5" ry="1.6"/>
+        <path class="pin" d="M0 0C-2 -4.5 -9.5 -8 -9.5 -15.5A9.5 9.5 0 1 1 9.5 -15.5C9.5 -8 2 -4.5 0 0Z" fill="${GROUPS[g].color}"/>
+        <use href="#gl-${g}" class="gly" transform="translate(-6 -21.5) scale(.5)"/>
+        ${n ? `<g class="rank"><circle cx="8" cy="-24" r="6.5"/><text x="8" y="-20.8">${n}</text></g>` : ''}</g>`;
+    }).join('');
+  return `<svg id="map" class="map" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="img" aria-label="${esc(t('mapTitle', { townIn: townIn() }))}">
+    ${glyphDefs()}${basemap()}${zones}${marks}<g class="labels">${labels.join('')}</g></svg>`;
+}
+// Подложка: улицы, жилые и промышленные зоны, вода и железная дорога из OpenStreetMap (mapbg.js)
+let baseCache = '';
+function basemap() {
+  if (baseCache) return baseCache;
+  const B = MAPBG;
+  const ns = ' vector-effect="non-scaling-stroke"';
+  baseCache = `<rect class="steppe" x="-60" y="-60" width="${B.w + 120}" height="${B.h + 120}"/>
+    <g class="urb"><path d="${B.minor}"/><path d="${B.major}" style="stroke-width:10"/></g>
+    <path class="res" d="${B.res}"/><path class="ind" d="${B.ind}"/>
+    <path class="water" d="${B.water}"/><path class="river" d="${B.river}"${ns}/>
+    <path class="rail" d="${B.rail}"${ns}/>
+    <g class="roads"><path class="case minor" d="${B.minor}"${ns}/><path class="case major" d="${B.major}"${ns}/><path class="minor" d="${B.minor}"${ns}/><path class="major" d="${B.major}"${ns}/></g>`;
+  return baseCache;
+}
+function vMap() {
+  const p = S.profile;
+  const chips = ['all'].concat(Object.keys(GROUPS)).map((g) => `<button type="button" class="chip${mapGroup === g ? ' on' : ''}" data-g="${g}">${g === 'all' ? '' : badge(g, 18)}${esc(g === 'all' ? t('all') : L(GROUPS[g]))}</button>`).join('');
+  const nDist = new Set(OPPS.map((o) => o.dist)).size;
+  const nComp = new Set(OPPS.map((o) => o.company).filter(Boolean)).size;
+  return `<section class="maphead"><div class="wrap">
+      <span class="pill">${esc(t('testData', { date: CONFIG.dataDate }))}</span>
+      <h1>${esc(t('mapTitle', { townIn: townIn() }))}</h1>
+      <p class="lead">${esc(t(p ? 'mapSubP' : 'mapSubN'))}</p>
+      <div class="btns">${p ? `<a href="#quiz" class="btn ghost dark" id="retake">${esc(t('listRetake'))}</a><a class="btn" href="#list">${esc(t('navList'))}</a>` : `<a class="btn" href="#quiz">${esc(t('heroGo'))}</a>`}</div>
+    </div></section>
+    <section class="wrap mapwrap">
+      <div class="chips scroll" id="groups">${chips}</div>
+      <div class="mapcard">
+        <div id="mapbox">${svgMap()}</div>
+        <button type="button" class="btn small-btn" id="reset" ${mapDist ? '' : 'hidden'}>${esc(t('mapAll'))}</button>
+      </div>
+      <p class="muted small">${esc(t('mapScheme'))}</p>
+      <div class="stats"><div><b>${OPPS.length}</b><span>${esc(t('statOpps'))}</span></div><div><b>${nDist}</b><span>${esc(t('statDist'))}</span></div><div><b>${nComp}</b><span>${esc(t('statComp'))}</span></div></div>
+      <div id="panel"></div>
+    </section>`;
+}
+function mapPanel() {
+  const all = ranked().filter(({ o }) => (mapGroup === 'all' || TYPES[o.type].group === mapGroup));
+  let html = '';
+  if (mapSel) {
+    const it = all.find(({ o }) => o.id === mapSel);
+    if (it) {
+      html = `<div class="sheet"><div class="cards one">${card(it.o, it.r)}</div>
+        <div class="btns"><a class="btn" href="#opp-${esc(it.o.id)}">${esc(t('mapMore'))}</a><button type="button" class="btn ghost dark" id="unsel">${esc(t('mapClose'))}</button></div></div>`;
+    }
+  }
+  if (!html && mapDist) {
+    const list = all.filter(({ o }) => o.dist === mapDist);
+    html = `<h2>${esc(t('mapDist', { d: L(DISTRICTS[mapDist]), n: list.length }))}</h2>` +
+      (list.length ? `<div class="cards">${list.map(({ o, r }) => card(o, r)).join('')}</div>` : `<p class="muted">${esc(t('mapNone'))}</p>`);
+  }
+  if (!html) {
+    if (S.profile) {
+      const best = all.filter(({ r }) => r.s >= 3).slice(0, 3);
+      html = `<h2>${esc(t('mapBest'))}</h2>` + (best.length ? `<div class="cards">${best.map(({ o, r }) => card(o, r)).join('')}</div>` : `<p class="muted">${esc(t('mapNone'))}</p>`);
+    } else {
+      const steps = t('heroSteps').split('|').map((s, i) => `<li><b>${i + 1}</b>${esc(s)}</li>`).join('');
+      html = `<h2>${esc(t('mapStart'))}</h2><ol class="steps">${steps}</ol>`;
+    }
+    html += `<p><a class="btn ghost dark" href="#list">${esc(t('mapOpenList'))}</a></p><p class="soft">${esc(t('leaveOk'))}</p><p class="links"><a class="link" href="#about">${esc(t('abTitle'))} →</a><a class="link" href="#report">${esc(t('repTitle'))} →</a></p>`;
+  }
+  $('#panel').innerHTML = html;
+  const un = $('#unsel');
+  if (un) un.addEventListener('click', () => { mapSel = null; drawMap(); });
+}
+function drawMap() {
+  $('#mapbox').innerHTML = svgMap();
+  $('#reset').hidden = !mapDist;
+  mapPanel();
+}
+function bindMap() {
+  mapPanel();
+  $('#mapbox').addEventListener('click', (e) => {
+    const m = e.target.closest('.mk');
+    const z = e.target.closest('.zone');
+    if (m) {
+      mapSel = m.dataset.id;
+      logEv('point', mapSel);
+      const o = OPPS.find((x) => x.id === mapSel);
+      if (o) mapDist = o.dist;
+    } else if (z) {
+      mapDist = z.dataset.d;
+      logEv('district', mapDist);
+      mapSel = null;
+    } else return;
+    drawMap();
+    $('#panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  $('#mapbox').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.mk')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  });
+  $('#reset').addEventListener('click', () => { mapDist = null; mapSel = null; drawMap(); });
+  $('#groups').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    mapGroup = b.dataset.g;
+    logEv('filter', 'map:' + mapGroup);
+    document.querySelectorAll('#groups .chip').forEach((c) => c.classList.toggle('on', c === b));
+    if (mapSel && mapGroup !== 'all' && TYPES[OPPS.find((x) => x.id === mapSel).type].group !== mapGroup) mapSel = null;
+    drawMap();
+  });
+  const rt = $('#retake');
+  if (rt) rt.addEventListener('click', () => startQuiz());
+}
+
+/* Тест */
+const QUIZ = [
+  { k: 'dirs', q: 'q1', multi: true, vals: Object.keys(DIRS) },
+  { k: 'goal', q: 'q2', a: 'a2', vals: ['job', 'intern', 'part'] },
+  { k: 'exp', q: 'q3', a: 'a3', vals: ['none', 'some'] },
+  { k: 'sched', q: 'q4', a: 'a4', vals: ['full', 'shift', 'part'] }
+];
+let qi = 0;
+let draft = null;
+function startQuiz() {
+  qi = 0;
+  draft = S.profile ? JSON.parse(JSON.stringify(S.profile)) : { dirs: [], goal: null, exp: null, sched: null };
+}
+function vQuiz() {
+  if (!draft) startQuiz();
+  const q = QUIZ[qi];
+  const label = (v) => (q.multi ? L(DIRS[v]) : t(q.a)[v]);
+  const on = (v) => (q.multi ? draft.dirs.includes(v) : draft[q.k] === v);
+  const opts = q.vals.map((v) => `<button type="button" class="opt${on(v) ? ' on' : ''}" data-v="${esc(v)}" aria-pressed="${on(v)}">${esc(label(v))}</button>`).join('');
+  const canNext = q.multi ? draft.dirs.length > 0 : draft[q.k] !== null;
+  const last = qi === QUIZ.length - 1;
+  return `<section class="wrap quiz">
+    <div class="bar"><i style="width:${((qi + 1) / QUIZ.length) * 100}%"></i></div>
+    <p class="muted">${esc(t('qStep', { i: qi + 1, n: QUIZ.length }))}</p>
+    <h2>${esc(t(q.q))}</h2>
+    <div class="opts${q.multi ? ' grid2' : ''}" id="opts">${opts}</div>
+    <div class="btns">
+      ${qi > 0 ? `<button type="button" class="btn ghost dark" id="qback">${esc(t('qBack'))}</button>` : ''}
+      <button type="button" class="btn" id="qnext" ${canNext ? '' : 'disabled'}>${esc(last ? t('qDone') : t('qNext'))}</button>
+    </div>
+  </section>`;
+}
+function bindQuiz() {
+  const q = QUIZ[qi];
+  $('#opts').addEventListener('click', (e) => {
+    const b = e.target.closest('.opt');
+    if (!b) return;
+    const v = b.dataset.v;
+    if (q.multi) {
+      const i = draft.dirs.indexOf(v);
+      if (i >= 0) draft.dirs.splice(i, 1);
+      else if (draft.dirs.length < 3) draft.dirs.push(v);
+      else { draft.dirs.shift(); draft.dirs.push(v); }
+      render();
+    } else {
+      draft[q.k] = v;
+      logEv('quiz', q.k + '=' + v);
+      nextQ();
+    }
+  });
+  $('#qnext').addEventListener('click', nextQ);
+  const back = $('#qback');
+  if (back) back.addEventListener('click', () => { qi--; render(); });
+}
+function nextQ() {
+  const q = QUIZ[qi];
+  const ok = q.multi ? draft.dirs.length > 0 : draft[q.k] !== null;
+  if (!ok) return;
+  if (q.multi) logEv('quiz', 'dirs=' + draft.dirs.join(','));
+  if (qi < QUIZ.length - 1) { qi++; render(); return; }
+  logEv('quiz_done', '');
+  S.profile = draft;
+  draft = null;
+  save();
+  mapDist = null; mapSel = null; mapGroup = 'all';
+  location.hash = 'map';
+}
+
+/* Подборка */
+let filter = 'all';
+let query = '';
+function vList() {
+  const p = S.profile;
+  const types = ['all'].concat(Object.keys(TYPES));
+  const chips = types.map((k) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-f="${k}">${esc(k === 'all' ? t('all') : L(TYPES[k]))}</button>`).join('');
+  const head = p
+    ? `<div class="head"><h2>${esc(t('listTitle'))}</h2><a href="#quiz" class="link" id="retake">${esc(t('listRetake'))}</a></div>`
+    : `<h2>${esc(t('listAllTitle'))}</h2><div class="note"><p>${esc(t('listNoProfile'))}</p><a class="btn" href="#quiz">${esc(t('heroGo'))}</a></div>`;
+  return `<section class="wrap">
+    ${head}
+    <input id="q" class="search" type="search" placeholder="${esc(t('search'))}" value="${esc(query)}" autocomplete="off">
+    <div class="chips scroll" id="chips">${chips}</div>
+    <div id="results"></div>
+  </section>`;
+}
+function listResults() {
+  const q = query.trim().toLowerCase();
+  const all = ranked();
+  const shown = all.filter(({ o, r }) =>
+    (filter === 'all' || o.type === filter) &&
+    (!q || (L(o.title) + ' ' + L(o.org) + ' ' + descText(o) + ' ' + (o.addr || '') + ' ' + o.tags.map((d) => L(DIRS[d])).join(' ')).toLowerCase().includes(q)));
+  let html = '';
+  if (!shown.length) html = `<p class="muted pad">${esc(t('nothing'))}</p>`;
+  else if (S.profile) {
+    const good = shown.filter(({ r }) => r.s >= 3);
+    const rest = shown.filter(({ r }) => r.s < 3);
+    html = `<div class="cards">${good.map(({ o, r }) => card(o, r)).join('')}</div>`;
+    if (rest.length) html += `<h3>${esc(t('listOther'))}</h3><div class="cards">${rest.map(({ o, r }) => card(o, r)).join('')}</div>`;
+  } else {
+    html = `<div class="cards">${shown.map(({ o, r }) => card(o, r)).join('')}</div>`;
+  }
+  $('#results').innerHTML = html;
+}
+function bindList() {
+  listResults();
+  $('#q').addEventListener('input', (e) => {
+    query = e.target.value;
+    listResults();
+    clearTimeout(bindList.timer); // в журнал пишем запрос, когда человек перестал печатать
+    bindList.timer = setTimeout(() => { if (query.trim()) logEv('search', query.trim()); }, 1200);
+  });
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    filter = b.dataset.f;
+    logEv('filter', 'list:' + filter);
+    document.querySelectorAll('#chips .chip').forEach((c) => c.classList.toggle('on', c === b));
+    listResults();
+  });
+  const rt = $('#retake');
+  if (rt) rt.addEventListener('click', () => startQuiz());
+}
+
+/* Карточка возможности и запись */
+const isHh = (o) => (o.src || '').includes('hh.kz');
+let hhAsked = null; // карточка, где спросили «Получилось откликнуться на hh.kz?»
+let form = { name: '', when: 'any', phone: '', code: '', opp: '' };
+function vOpp(id) {
+  const o = OPPS.find((x) => x.id === id);
+  if (!o) return null;
+  if (form.opp !== id) form = { name: form.name, when: form.when, phone: o.phone || '', code: newCode(), opp: id };
+  const r = score(o, S.profile);
+  const prev = S.apps.find((a) => a.opp === o.id);
+  const perks = o.perks.map((k) => `<li>${esc(L(PERKS[k]))}</li>`).join('');
+  const why = r.parts.length ? `<h3>${esc(t('calcTitle'))}</h3>
+    <table class="calc"><tbody>${r.parts.map((x) => `<tr class="${x.pts > 0 ? 'plus' : x.pts < 0 ? 'minus' : ''}"><td>${esc(x.txt)}</td><td>${x.pts > 0 ? '+' : ''}${x.pts}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="2">${esc(t('calcTotal', { s: r.s, max: r.max, p: r.pct }))}</td></tr></tfoot></table>` : '';
+  const whenOpts = Object.keys(t('whenOpt')).map((k) => `<button type="button" class="chip${form.when === k ? ' on' : ''}" data-w="${k}">${esc(t('whenOpt')[k])}</button>`).join('');
+  return `<section class="wrap detail">
+    <a href="${esc(backTo)}" class="link back" id="back">${esc(t('back'))}</a>
+    <span class="row"><span class="tag t-${esc(o.type)}">${esc(L(TYPES[o.type]))}</span>${S.profile ? `<span class="pct">${esc(t('match', { p: r.pct }))}</span>` : ''}</span>
+    <h2>${esc(L(o.title))}</h2>
+    <p class="org big">${esc(L(o.org))}</p>
+    <p>${esc(descText(o))}</p>
+    <dl class="facts">
+      <div><dt>${esc(t('district'))}</dt><dd><a href="#map" id="onmap">${esc(L(DISTRICTS[o.dist]))}</a>${o.addr ? `<br><span class="muted small">${esc(o.addr)}</span>` : ''}</dd></div>
+      <div><dt>${esc(t('expLbl'))}</dt><dd>${esc(t('expVal')[o.exp])}</dd></div>
+      <div><dt>${esc(t('paid'))}</dt><dd>${esc(payText(o, true))}</dd></div>
+      <div><dt>${esc(t('when'))}</dt><dd>${esc(o.sched.map((k) => t('a4')[k]).join(', '))}</dd></div>
+    </dl>
+    ${why}
+    ${perks ? `<h3>${esc(t('perksTitle'))}</h3><ul class="ticks">${perks}</ul>` : ''}
+    ${isHh(o) ? `<p class="note small" id="hhacc">${esc(t('hhNeedAcc'))}</p>` : ''}
+    ${o.src ? `<a class="btn src" id="src" target="_blank" rel="noopener" href="${esc(o.src)}">${esc(t(isHh(o) ? 'srcHh' : 'srcGov'))}</a><p class="muted small">${esc(t(isHh(o) ? 'srcNote' : 'srcNoteGov', { date: CONFIG.dataDate, pub: o.pub || CONFIG.dataDate }))}</p>` : ''}
+    ${isHh(o) && !prev ? `<div class="note hhconf" id="hhconf"${hhAsked === o.id ? '' : ' hidden'}><p>${esc(t('hhAsk'))}</p>
+      <div class="btns"><button type="button" class="btn" id="hhyes">${esc(t('hhYes'))}</button><button type="button" class="btn ghost dark" id="hhno">${esc(t('hhNo'))}</button></div></div>` : ''}
+    ${isHh(o) ? `<p class="small hhalt">${esc(t('hhAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button>${o.id !== 'gp1' && OPPS.some((x) => x.id === 'gp1') ? ` · <a class="link" href="#opp-gp1">${esc(t('hhAltGp'))}</a>` : ''}</p>` : ''}
+    ${o.company && o.src && o.src.includes('hh.kz') ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
+
+    <div class="apply" id="apply">
+      <h3>${esc(t('applyTitle'))}</h3>
+      ${prev ? `<p class="note ok">${esc(t('applyAgain', { code: prev.code }))} <a href="#apps" class="link">${esc(t('goApps'))}</a></p>` : ''}
+      <div class="hr">
+        <span class="lbl">${esc(t('hrTitle'))}</span>
+        ${o.phone ? `<a class="hrnum" href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>` : `<span class="hrnone">${esc(t('hrNone'))}</span>`}
+        <label for="hrphone">${esc(t('hrInput'))}</label>
+        <input id="hrphone" type="tel" inputmode="tel" maxlength="18" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}">
+      </div>
+      <label for="fname">${esc(t('applyName'))}</label>
+      <input id="fname" maxlength="30" autocomplete="given-name" value="${esc(form.name)}">
+      <p class="lbl">${esc(t('applyWhen'))}</p>
+      <div class="chips" id="when">${whenOpts}</div>
+      <p class="lbl">${esc(t('applyPreview'))}</p>
+      <p class="msg" id="msg"></p>
+      <div class="btns">
+        <a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">${esc(t('applyWa'))}</a>
+        <button type="button" class="btn ghost dark" id="copy">${esc(t('applyCopy'))}</button>
+      </div>
+      <p class="muted small" id="demoNote">${esc(t('applyDemo'))}</p>
+    </div>
+    <p><a class="link small" id="flag" href="#" target="_blank" rel="noopener">${esc(t('report'))}</a></p>
+  </section>`;
+}
+function message(o) {
+  const p = S.profile;
+  const name = form.name.trim().replace(/\s+/g, ' ');
+  return t('msg', {
+    name: name ? t('msgName', { name }) : '',
+    exp: t('expMsg')[p ? p.exp : 'none'],
+    town: town(),
+    townIn: townIn(),
+    title: L(o.title),
+    org: o.company || L(o.org),
+    when: t('whenOpt')[form.when].toLowerCase(),
+    code: form.code
+  });
+}
+function bindOpp(id) {
+  const o = OPPS.find((x) => x.id === id);
+  const phoneDigits = () => {
+    let d = form.phone.replace(/\D/g, '');
+    if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1); // 8 700... → 7 700...
+    if (d.length === 10) d = '7' + d;                          // 700... → 7 700...
+    return d.length === 11 ? d : '';
+  };
+  const update = () => {
+    const text = message(o);
+    $('#msg').textContent = text;
+    $('#wa').href = waLink(phoneDigits(), text);
+    $('#demoNote').hidden = !!phoneDigits();
+  };
+  update();
+  // «Назад» ведёт на экран, с которого открыли вакансию (history.back в окне Claude не работает)
+  $('#back').addEventListener('click', (e) => { e.preventDefault(); goingBack = true; location.hash = backTo; });
+  const src = $('#src');
+  // Переход на hh.kz — ещё не отклик: на hh нужен аккаунт. Отклик засчитываем, когда человек сам подтвердит.
+  if (src && isHh(o)) src.addEventListener('click', () => {
+    logEv('open_hh', id);
+    hhAsked = id;
+    const c = $('#hhconf');
+    if (c) setTimeout(() => { c.hidden = false; }, 600);
+  });
+  const hy = $('#hhyes');
+  if (hy) hy.addEventListener('click', () => { hhAsked = null; record(o, 'apply_hh'); });
+  const hn = $('#hhno');
+  if (hn) hn.addEventListener('click', () => { hhAsked = null; $('#hhconf').hidden = true; });
+  const ta = $('#toapply');
+  if (ta) ta.addEventListener('click', () => { $('#apply').scrollIntoView({ behavior: 'smooth' }); $('#hrphone').focus({ preventScroll: true }); });
+  $('#onmap').addEventListener('click', () => { mapDist = o.dist; mapSel = o.id; mapGroup = 'all'; });
+  $('#flag').href = waLink(CONFIG.adminPhone, t('reportMsg', { title: L(o.title), org: L(o.org), id: o.id }));
+  $('#fname').addEventListener('input', (e) => { form.name = e.target.value; update(); });
+  $('#when').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    form.when = b.dataset.w;
+    document.querySelectorAll('#when .chip').forEach((c) => c.classList.toggle('on', c === b));
+    update();
+  });
+  $('#hrphone').addEventListener('input', (e) => { form.phone = e.target.value; update(); });
+  $('#wa').addEventListener('click', () => record(o, 'apply_wa'));
+  $('#copy').addEventListener('click', () => {
+    copy(message(o));
+    record(o, 'apply_copy');
+  });
+}
+function record(o, how) {
+  logEv(how, o.id + ' ' + form.code);
+  if (!S.apps.some((a) => a.code === form.code)) {
+    S.apps.unshift({ code: form.code, opp: o.id, date: today(), status: 'sent', liked: null });
+    save();
+    updateBadge();
+  }
+  // новый код для следующей заявки, экран обновляем после перехода в WhatsApp
+  form.code = newCode();
+  setTimeout(() => {
+    if (location.hash === '#opp-' + o.id) render();
+    toast(t('applySent'));
+  }, 400);
+}
+
+/* Мои заявки */
+function vApps() {
+  if (!S.apps.length) return `<section class="wrap"><h2>${esc(t('appsTitle'))}</h2><p class="note">${esc(t('appsEmpty'))}</p><a class="btn" href="#list">${esc(t('navList'))}</a></section>`;
+  const items = S.apps.map((a, i) => {
+    const o = OPPS.find((x) => x.id === a.opp);
+    const title = o ? L(o.title) : a.opp;
+    const org = o ? L(o.org) : '';
+    const st = Object.keys(t('st')).map((k) => `<button type="button" class="chip${a.status === k ? ' on' : ''}" data-i="${i}" data-s="${k}">${esc(t('st')[k])}</button>`).join('');
+    const like = a.status === 'done'
+      ? `<p class="lbl">${esc(t('liked'))}</p><div class="chips">
+          <button type="button" class="chip${a.liked === true ? ' on' : ''}" data-i="${i}" data-l="1">${esc(t('yes'))}</button>
+          <button type="button" class="chip${a.liked === false ? ' on' : ''}" data-i="${i}" data-l="0">${esc(t('no'))}</button></div>`
+      : '';
+    return `<article class="app">
+      <a href="#opp-${esc(a.opp)}"><strong>${esc(title)}</strong></a>
+      <span class="org">${esc(org)} · ${esc(a.code)} · ${esc(t('sentOn', { d: a.date }))}</span>
+      <div class="chips">${st}</div>${like}
+      <button type="button" class="link small" data-del="${i}">${esc(t('remove'))}</button>
+    </article>`;
+  }).join('');
+  return `<section class="wrap"><h2>${esc(t('appsTitle'))}</h2><p class="muted">${esc(t('appsHint'))}</p><div id="apps">${items}</div></section>`;
+}
+function bindApps() {
+  const box = $('#apps');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const a = S.apps[Number(b.dataset.i ?? b.dataset.del)];
+    if (!a) return;
+    if (b.dataset.del !== undefined) S.apps.splice(Number(b.dataset.del), 1);
+    else if (b.dataset.s) { a.status = b.dataset.s; if (a.status !== 'done') a.liked = null; logEv('status', a.code + ':' + a.status); }
+    else if (b.dataset.l) { a.liked = b.dataset.l === '1'; logEv('status', a.code + ':offer=' + (a.liked ? 'yes' : 'no')); }
+    save();
+    updateBadge();
+    render();
+  });
+}
+
+/* Мой путь + сравнение «здесь или в большом городе» */
+let pathDir = null;
+function vPath() {
+  const p = S.profile;
+  if (!p) return `<section class="wrap"><h2>${esc(t('pathTitle', { town: town() }))}</h2><p class="note">${esc(t('pathNoProfile'))}</p><a class="btn" href="#quiz">${esc(t('heroGo'))}</a></section>`;
+  if (!p.dirs.includes(pathDir)) pathDir = p.dirs[0];
+  const tabs = p.dirs.map((d) => `<button type="button" class="chip${d === pathDir ? ' on' : ''}" data-d="${d}">${esc(L(DIRS[d]))}</button>`).join('');
+  const steps = [1, 2, 3].map((st) => {
+    const cands = OPPS.filter((o) => TYPES[o.type].stage === st && o.tags.includes(pathDir))
+      .map((o) => ({ o, r: score(o, p) }))
+      .sort((a, b) => b.r.s - a.r.s);
+    const best = cands[0];
+    let body;
+    if (!best) body = `<p class="muted">${esc(t('stageNone'))}</p>`;
+    else body = `<a href="#opp-${esc(best.o.id)}" class="plink">${esc(L(best.o.title))}</a><p class="muted small">${esc(L(best.o.org))}</p>`;
+    return `<li><b>${st}</b><div><span class="lbl">${esc(t('stage')[st])}</span>${body}</div></li>`;
+  }).join('');
+  return `<section class="wrap">
+    <h2>${esc(t('pathTitle', { town: town() }))}</h2>
+    <p class="muted">${esc(t('pathText'))}</p>
+    <div class="chips" id="pdirs">${tabs}</div>
+    <ol class="path">${steps}</ol>
+    ${compare(pathDir)}
+  </section>`;
+}
+function compare(dir) {
+  const c = CAREERS[dir];
+  if (!c) return '';
+  const here = { sal: c.local, rent: CONFIG.rentLocal, liv: CONFIG.livingLocal };
+  const big = { sal: c.big, rent: CONFIG.rentBig, liv: CONFIG.livingBig };
+  here.left = here.sal - here.rent - here.liv;
+  big.left = big.sal - big.rent - big.liv;
+  const max = Math.max(here.sal, big.sal, 1);
+  const w = (n) => Math.max(0, Math.round((n / max) * 100));
+  const rows = [['cmpSalary', 'sal'], ['cmpRent', 'rent'], ['cmpLiving', 'liv'], ['cmpLeft', 'left']].map(([lbl, k]) => `
+    <div class="crow${k === 'left' ? ' strong' : ''}">
+      <span class="clbl">${esc(t(lbl))}</span>
+      <div class="cbar"><i class="h" style="width:${w(here[k])}%"></i><span>${esc(t('cmpHere'))}: ${money(here[k])} ₸</span></div>
+      <div class="cbar"><i class="b" style="width:${w(big[k])}%"></i><span>${esc(L(CONFIG.bigCity))}: ${money(big[k])} ₸</span></div>
+    </div>`).join('');
+  return `<div class="cmp">
+    <h3>${esc(t('cmpTitle', { big: L(CONFIG.bigCity), job: L(c) }))}</h3>
+    ${rows}
+    <p class="muted small">${esc(t('cmpNote'))}</p>
+    <p class="soft">${esc(t('cmpLeave'))}</p>
+  </div>`;
+}
+function bindPath() {
+  const box = $('#pdirs');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    pathDir = b.dataset.d;
+    render();
+  });
+}
+
+/* Ещё: метрика, организации, личные данные */
+let wipeArmed = false;
+function stats() {
+  const n = (f) => S.apps.filter(f).length;
+  const types = {};
+  S.apps.forEach((a) => {
+    const o = OPPS.find((x) => x.id === a.opp);
+    if (o) types[o.type] = (types[o.type] || 0) + 1;
+  });
+  return {
+    s: S.apps.length,
+    c: n((a) => a.status === 'confirmed' || a.status === 'done'),
+    d: n((a) => a.status === 'done'),
+    l: n((a) => a.liked === true),
+    types: Object.keys(types).map((k) => L(TYPES[k]) + ' ' + types[k]).join(', ') || '—'
+  };
+}
+function vMore() {
+  const m = stats();
+  const typeOpts = Object.keys(TYPES).map((k) => `<option value="${k}">${esc(L(TYPES[k]))}</option>`).join('');
+  return `<section class="wrap more">
+    <h2>${esc(t('moreTitle'))}</h2>
+
+    <div class="box">
+      <h3>${esc(t('teamTitle'))}</h3>
+      <p>${esc(t('teamText'))}</p>
+      <div class="btns"><a class="btn" href="#test">${esc(t('tTitle'))}</a><a class="btn ghost dark" href="#about">${esc(t('abTitle'))}</a></div>
+    </div>
+
+    <div class="box">
+      <h3>${esc(t('metricTitle'))}</h3>
+      <p>${esc(t('metricText'))}</p>
+      <div class="kpis">
+        <div><b>${m.s}</b><span>${esc(t('mSent'))}</span></div>
+        <div class="hl"><b>${m.c}</b><span>${esc(t('mConf'))}</span></div>
+        <div><b>${m.d}</b><span>${esc(t('mDone'))}</span></div>
+        <div><b>${m.l}</b><span>${esc(t('mLiked'))}</span></div>
+      </div>
+      <button type="button" class="btn ghost dark" id="mcopy">${esc(t('metricCopy'))}</button>
+    </div>
+
+    <form class="box" id="org">
+      <h3>${esc(t('orgTitle'))}</h3>
+      <p>${esc(t('orgText'))}</p>
+      <label for="o-name">${esc(t('orgName'))}</label><input id="o-name" required maxlength="80">
+      <label for="o-what">${esc(t('orgWhat'))}</label><input id="o-what" required maxlength="160">
+      <label for="o-type">${esc(t('orgType'))}</label><select id="o-type">${typeOpts}</select>
+      <label for="o-contact">${esc(t('orgContact'))}</label><input id="o-contact" required maxlength="40" inputmode="tel">
+      <button class="btn" type="submit">${esc(t('orgSend'))}</button>
+    </form>
+
+    <div class="box">
+      <h3>${esc(t('privTitle'))}</h3>
+      <p>${esc(t('privText'))}</p>
+      <div class="btns">
+        <a class="btn ghost dark" href="#quiz" id="retake2">${esc(t('retake'))}</a>
+        <button type="button" class="btn danger" id="wipe">${esc(wipeArmed ? t('wipeSure') : t('wipe'))}</button>
+      </div>
+    </div>
+    ${vReport()}
+  </section>`;
+}
+function bindMore() {
+  $('#mcopy').addEventListener('click', () => {
+    const m = stats();
+    copy(t('metricReport', { date: today(), s: m.s, c: m.c, d: m.d, l: m.l, types: m.types }));
+  });
+  $('#retake2').addEventListener('click', () => startQuiz());
+  $('#org').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (id) => $(id).value.trim();
+    const text = t('orgMsg', { org: v('#o-name'), what: v('#o-what'), type: L(TYPES[v('#o-type')]), contact: v('#o-contact') });
+    const a = document.createElement('a');
+    a.href = waLink(CONFIG.adminPhone, text);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  bindReport();
+  $('#wipe').addEventListener('click', () => {
+    if (!wipeArmed) { wipeArmed = true; render(); return; }
+    wipeArmed = false;
+    const lang = S.lang;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    S = { lang, theme: S.theme, profile: null, apps: [], log: [], did: newDid(), tests: [], run: null };
+    drawTestBar();
+    save();
+    updateBadge();
+    toast(t('wiped'));
+    render();
+  });
+}
+
+/* ---------- Отчёт и цифровой след ----------
+   Данные этого телефона + загруженные JSON с других телефонов.
+   Экспорт: Word (.docx, собирается в report.js) и JSON. */
+let imported = []; // загруженные файлы, только в памяти
+function myData() {
+  return { app: 'youthera', v: 1, device: S.did, exported: Date.now(), profile: S.profile,
+    apps: S.apps.map((x) => ({ code: x.code, opp: x.opp, title: oppTitle(x.opp), date: x.date, status: x.status, liked: x.liked })),
+    tests: S.tests,
+    // к каждому действию добавляем понятное описание: его читает скрипт report.py
+    log: S.log.map((e) => ({ ts: e.ts, a: e.a, d: e.d, act: t('act')[e.a] || e.a, text: describe(e) })) };
+}
+function fmtTime(ts, short) {
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return p(d.getDate()) + '.' + p(d.getMonth() + 1) + (short ? '' : '.' + d.getFullYear()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+const oppTitle = (id) => { const o = OPPS.find((x) => x.id === id); return o ? L(o.title) + ' — ' + (o.company || L(o.org)) : id; };
+// Понятное описание одного действия журнала
+function describe(e) {
+  const d = e.d || '';
+  if (e.a === 'view') return t('views')[d] || d;
+  if (e.a === 'card' || e.a === 'point') return oppTitle(d);
+  if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh') { const [id, code] = d.split(' '); return oppTitle(id) + (code ? ' · ' + code : ''); }
+  if (e.a === 'open_hh') return oppTitle(d);
+  if (e.a === 'test') return describeTest(d);
+  if (e.a === 'district') return DISTRICTS[d] ? L(DISTRICTS[d]) : d;
+  if (e.a === 'filter') {
+    const [where, k] = d.split(':');
+    const name = k === 'all' ? t('all') : GROUPS[k] ? L(GROUPS[k]) : TYPES[k] ? L(TYPES[k]) : k;
+    return (where === 'map' ? t('navMap') : t('navList')) + ': ' + name;
+  }
+  if (e.a === 'quiz') {
+    const [k, v] = d.split('=');
+    if (k === 'dirs') return (v || '').split(',').map((x) => (DIRS[x] ? L(DIRS[x]) : x)).join(', ');
+    const map = { goal: 'a2', exp: 'a3', sched: 'a4' }[k];
+    return map && t(map)[v] ? t(map)[v] : d;
+  }
+  if (e.a === 'status') {
+    const [code, st] = d.split(':');
+    if (st && st.startsWith('offer=')) return code + ' · ' + t('liked') + ' ' + (st.endsWith('yes') ? t('yes') : t('no'));
+    return code + ' · ' + (t('st')[st] || st);
+  }
+  if (e.a === 'lang') return d === 'kk' ? 'Қазақша' : 'Русский';
+  return d;
+}
+function reportData() {
+  const sets = [myData()].concat(imported.filter((x) => x.device !== S.did));
+  return { sets, st: calcStats(sets) };
+}
+function vReport() {
+  const { sets, st } = reportData();
+  const period = st.first ? fmtTime(st.first) + ' — ' + fmtTime(st.last) : '—';
+  const funnel = [['fOpened', st.opened], ['fHh', st.toHh], ['fApplied', st.applied], ['fInvited', st.invited], ['fDone', st.done], ['fOffer', st.offers]];
+  const fmax = Math.max(1, ...funnel.map((f) => f[1]));
+  const acts = Object.entries(st.byAction).sort((x, y) => y[1] - x[1]);
+  const top = Object.entries(st.cards).sort((x, y) => y[1] - x[1]).slice(0, 5);
+  const days = Object.entries(st.byDay).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, 7);
+  const trail = st.trail.slice(0, 30);
+  const multi = sets.length > 1;
+  const row = (cells) => `<tr>${cells.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`;
+  const tbl = (head, rows) => `<div class="scroll"><table class="rtab"><thead>${`<tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`}</thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
+  return `<div class="box report" id="report">
+    <h3>${esc(t('repTitle'))}</h3>
+    <p>${esc(t('repText'))}</p>
+    ${imported.length ? `<p class="note ok">${esc(t('repImported', { n: imported.length }))} <button type="button" class="link" id="rclear">${esc(t('repClear'))}</button></p>` : ''}
+    <div class="kpis">
+      <div><b>${st.events}</b><span>${esc(t('repEvents'))}</span></div>
+      <div><b>${st.sessions}</b><span>${esc(t('repSessions'))}</span></div>
+      <div><b>${st.devices}</b><span>${esc(t('repDevices'))}</span></div>
+      <div class="hl"><b>${st.invited}</b><span>${esc(t('fInvited'))}</span></div>
+    </div>
+    <p class="muted small">${esc(t('repPeriod'))}: ${esc(period)}</p>
+    <h4>${esc(t('repFunnel'))}</h4>
+    <div class="funnel">${funnel.map(([k, n]) => `<div class="frow"><span>${esc(t(k))}</span><div class="fbar"><i style="width:${Math.round((n / fmax) * 100)}%"></i></div><b>${n}</b></div>`).join('')}</div>
+    ${st.events ? `
+    <h4>${esc(t('repByAction'))}</h4>${tbl([t('thAction'), t('thCount')], acts.map(([k, n]) => [t('act')[k] || k, n]))}
+    ${top.length ? `<h4>${esc(t('repTop'))}</h4>${tbl([t('thTitle'), t('thCount')], top.map(([id, n]) => [oppTitle(id), n]))}` : ''}
+    <h4>${esc(t('repByDay'))}</h4>${tbl([t('thDate'), t('thCount')], days.map(([d, n]) => [d.split('-').reverse().join('.'), n]))}
+    <h4>${esc(t('repTrail', { n: trail.length }))}</h4>${tbl([t('thTime'), t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), trail.map((e) => [fmtTime(e.ts, true), t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])))}
+    ` : `<p class="muted">${esc(t('repEmpty'))}</p>`}
+    ${st.tests.length ? `<h4>${esc(t('tRepTitle'))}</h4>
+      <p>${esc(t('tRepSus', { sus: st.susAvg, n: st.tests.length }))}</p>
+      ${tbl([t('tThTask'), t('tThOk'), t('tThTime')], testSummary(st).map((r) => r))}
+      ${tbl(testHead(multi), st.tests.map((x) => testRow(x, multi)))}` : ''}
+    <div class="btns">
+      <button type="button" class="btn" id="rword">${esc(t('repWord'))}</button>
+      <button type="button" class="btn ghost dark" id="rjson">${esc(t('repJson'))}</button>
+      <label class="btn ghost dark upl">${esc(t('repUpload'))}<input type="file" id="rfile" accept=".json,application/json" multiple></label>
+      <button type="button" class="btn ghost dark" id="rcopy">${esc(t('repCopy'))}</button>
+    </div>
+    <p class="muted small">${esc(t('repPy'))}</p>
+  </div>`;
+}
+// Содержимое отчёта Word: те же цифры, что на экране, плюс полный цифровой след
+function reportBlocks() {
+  const { sets, st } = reportData();
+  const multi = sets.length > 1;
+  const blocks = [
+    { h1: t('docTitle', { townIn: townIn() }) },
+    { muted: t('docMade', { date: fmtTime(Date.now()), n: st.devices }) },
+    { h2: t('repTitle') },
+    { table: { head: [t('thMetric'), t('thValue')], widths: [0.6, 0.4], rows: [
+      [t('repPeriod'), st.first ? fmtTime(st.first) + ' — ' + fmtTime(st.last) : '—'],
+      [t('repEvents'), String(st.events)], [t('repSessions'), String(st.sessions)], [t('repDevices'), String(st.devices)]] } },
+    { h2: t('repFunnel') },
+    { table: { head: [t('thStep'), t('thCount'), t('thShare')], widths: [0.5, 0.25, 0.25], rows: [
+      ['fOpened', st.opened], ['fHh', st.toHh], ['fApplied', st.applied], ['fInvited', st.invited], ['fDone', st.done], ['fOffer', st.offers]].map(([k, n]) => [t(k), String(n), st.opened ? Math.round(n * 100 / st.opened) + '%' : '—']) } },
+    { p: t('metricText') },
+    ...(multi ? [{ h2: t('repDevices') }, { table: { head: [t('thDevice'), t('repEvents'), t('repSessions'), t('fApplied'), t('fInvited')], widths: [0.28, 0.18, 0.18, 0.18, 0.18],
+      rows: st.perDevice.map((d) => [d.device === S.did ? d.device + ' (' + t('repThis') + ')' : d.device, String(d.events), String(d.sessions), String(d.applied), String(d.invited)]) } }] : []),
+    { h2: t('repByAction') },
+    { table: { head: [t('thAction'), t('thCount')], widths: [0.7, 0.3], rows: Object.entries(st.byAction).sort((x, y) => y[1] - x[1]).map(([k, n]) => [t('act')[k] || k, String(n)]) } },
+    { h2: t('repTop') },
+    { table: { head: [t('thTitle'), t('thCount')], widths: [0.8, 0.2], rows: Object.entries(st.cards).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([id, n]) => [oppTitle(id), String(n)]) } },
+    { h2: t('repByDay') },
+    { table: { head: [t('thDate'), t('thCount')], widths: [0.5, 0.5], rows: Object.entries(st.byDay).sort().map(([d, n]) => [d.split('-').reverse().join('.'), String(n)]) } },
+    ...(st.tests.length ? [{ h2: t('tRepTitle') }, { p: t('tRepSus', { sus: st.susAvg, n: st.tests.length }) },
+      { table: { head: [t('tThTask'), t('tThOk'), t('tThTime')], widths: [0.5, 0.25, 0.25], rows: testSummary(st) } },
+      { table: { head: testHead(multi), widths: multi ? [0.14, 0.14, 0.18, 0.18, 0.18, 0.18] : [0.16, 0.21, 0.21, 0.21, 0.21], rows: st.tests.map((x) => testRow(x, multi)) } },
+      ...st.tests.filter((x) => x.note).map((x) => ({ muted: x.id + ': «' + x.note + '»' }))] : []),
+    { h2: t('repTrail', { n: st.trail.length }) },
+    { table: { head: [t('thTime'), t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), widths: multi ? [0.2, 0.2, 0.45, 0.15] : [0.2, 0.22, 0.58],
+      rows: st.trail.map((e) => [fmtTime(e.ts), t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])) } },
+    { muted: t('privText') }
+  ];
+  return blocks.filter((b) => !b.table || b.table.rows.length);
+}
+function reportText() {
+  return reportBlocks().map((b) => b.h1 || b.h2 || b.p || b.muted || (b.table ? [b.table.head].concat(b.table.rows).map((r) => r.join(' | ')).join('\n') : '')).join('\n\n');
+}
+// Сохранение файла: в Claude через capability downloads, на обычном хостинге — обычной ссылкой
+const dlReady = (window.claude && typeof window.claude.use === 'function')
+  ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+async function saveFile(filename, data, mime) {
+  const dl = await Promise.race([dlReady, new Promise((r) => setTimeout(() => r(null), 1500))]);
+  if (dl) {
+    try { await dl.save({ filename, data }); toast(t('repSaved')); }
+    catch (e) { toast(e && e.code === 'declined' ? t('repDeclined') : t('repNoDl')); }
+    return;
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([data], { type: mime }));
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e) { toast(t('repNoDl')); }
+}
+const stamp = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function bindReport() {
+  $('#rword').addEventListener('click', () => {
+    logEv('export', 'docx');
+    saveFile('youthera-report-' + stamp() + '.docx', makeDocx(reportBlocks()), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  });
+  $('#rjson').addEventListener('click', () => {
+    logEv('export', 'json');
+    saveFile('youthera-data-' + S.did + '-' + stamp() + '.json', JSON.stringify(myData(), null, 1), 'application/json');
+  });
+  $('#rcopy').addEventListener('click', () => copy(reportText()));
+  $('#rfile').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    let ok = 0;
+    for (const f of files) {
+      try {
+        const d = JSON.parse(await f.text());
+        if (!d || d.app !== 'youthera' || !Array.isArray(d.log)) throw new Error('bad');
+        imported = imported.filter((x) => x.device !== d.device).concat([{ device: String(d.device || f.name).slice(0, 20), log: d.log, apps: Array.isArray(d.apps) ? d.apps : [], tests: Array.isArray(d.tests) ? d.tests : [] }]);
+        ok++;
+      } catch (err) { toast(t('repBad', { f: f.name })); }
+    }
+    if (ok) { logEv('import', ok + ' file(s)'); toast(t('repDone', { n: ok })); render(); $('#report').scrollIntoView(); }
+  });
+  const rc = $('#rclear');
+  if (rc) rc.addEventListener('click', () => { imported = []; render(); $('#report').scrollIntoView(); });
+}
+
+/* ---------- Режим проверки удобства ----------
+   Для тестов с людьми из сегмента (критерий «Удобство»): три задачи с таймером.
+   Задача засчитывается сама, когда в журнале появляется нужное действие.
+   Потом опросник SUS из 10 вопросов. Имён и телефонов не спрашиваем. */
+const TASKS = ['find', 'apply', 'status'];
+const TASK_DONE = {
+  find: (e, run) => e.a === 'card' && run.quizDone,
+  apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh',
+  status: (e) => e.a === 'status' && /:(confirmed|done)$/.test(e.d)
+};
+let tick = null;
+function testHook(e) {
+  const run = S.run;
+  if (!run || run.phase !== 'run') return;
+  if (e.a === 'quiz_done') run.quizDone = true;
+  if (TASK_DONE[TASKS[run.step]](e, run)) finishTask(true);
+}
+function finishTask(ok) {
+  const run = S.run;
+  const k = TASKS[run.step];
+  const sec = Math.max(1, Math.round((Date.now() - run.t0) / 1000));
+  run.tasks.push({ k, ok, sec });
+  run.step++;
+  run.phase = run.step >= TASKS.length ? 'sus' : 'ready';
+  save();
+  logEv('test', run.id + ':' + k + '=' + (ok ? 'ok' : 'fail') + ':' + sec);
+  toast(t(ok ? 'tOk' : 'tFail', { s: sec }));
+  drawTestBar();
+  if (run.phase === 'sus') location.hash = 'test';
+}
+const clock = (sec) => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+function drawTestBar() {
+  const bar = $('#testbar');
+  const run = S.run;
+  clearInterval(tick);
+  tick = null;
+  const on = !!(run && (run.phase === 'ready' || run.phase === 'run'));
+  bar.hidden = !on;
+  document.body.classList.toggle('testing', on);
+  if (!on) { bar.innerHTML = ''; return; }
+  const k = TASKS[run.step];
+  const head = esc(t('tTask', { n: run.step + 1, of: TASKS.length, id: run.id }));
+  if (run.phase === 'ready') {
+    bar.innerHTML = `<div class="tb-text"><b>${head}</b><p>${esc(t('tk')[k])}</p></div><button type="button" class="btn" id="tgo">${esc(t('tGo'))}</button>`;
+  } else {
+    bar.innerHTML = `<div class="tb-text"><b>${head} · <span id="tclock">0:00</span></b><p>${esc(t('tk')[k])}</p></div><button type="button" class="btn ghost dark" id="tfail">${esc(t('tGiveUp'))}</button>`;
+    const upd = () => { const c = $('#tclock'); if (c) c.textContent = clock(Math.round((Date.now() - run.t0) / 1000)); };
+    upd();
+    tick = setInterval(upd, 1000);
+  }
+}
+$('#testbar').addEventListener('click', (e) => {
+  const run = S.run;
+  if (!run) return;
+  if (e.target.closest('#tgo')) {
+    run.phase = 'run';
+    run.t0 = Date.now();
+    run.quizDone = false;
+    save();
+    logEv('test', run.id + ':' + TASKS[run.step] + '=start');
+    drawTestBar();
+    if (TASKS[run.step] === 'find') { cleanSlate(); if (location.hash === '#quiz') render(); else location.hash = 'quiz'; }
+  } else if (e.target.closest('#tfail')) finishTask(false);
+});
+// Каждый участник начинает с чистого листа: ответы теста и отклики прошлого человека
+// убираются на время проверки и возвращаются после неё (тестовые отклики не попадают в метрику)
+function cleanSlate() {
+  qi = 0;
+  draft = { dirs: [], goal: null, exp: null, sched: null };
+  mapGroup = 'all'; mapDist = null; mapSel = null;
+  filter = 'all'; query = ''; pathDir = null;
+  form = { name: '', when: 'any', phone: '', code: '', opp: '' };
+}
+function endRun() {
+  const run = S.run;
+  if (run && run.stash) { S.profile = run.stash.profile; S.apps = run.stash.apps; }
+  S.run = null;
+  draft = null;
+  save();
+  updateBadge();
+  drawTestBar();
+}
+// SUS: нечётные вопросы (оценка − 1), чётные (5 − оценка), сумма × 2,5 → от 0 до 100
+function susScore(ans) {
+  return ans.reduce((sum, v, i) => sum + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5;
+}
+let susAns = [];
+function describeTest(d) {
+  const [id, rest] = d.split(':');
+  if (!rest) return id;
+  if (rest.startsWith('sus=')) return id + ' · SUS ' + rest.slice(4);
+  if (rest === 'begin') return id + ' · ' + t('tBegin');
+  if (rest === 'stop') return id + ' · ' + t('tStopped');
+  const [k, v] = rest.split('=');
+  const name = (t('tkShort')[k] || k);
+  if (v === 'start') return id + ' · ' + name + ': ' + t('tStarted');
+  const [res, sec] = (v || '').split(':');
+  return id + ' · ' + name + ': ' + (res === 'ok' ? '✓' : '✗') + ' ' + clock(+sec || 0);
+}
+const testCell = (x) => (x ? (x.ok ? '✓ ' : '✗ ') + clock(x.sec) : '—');
+function testHead(multi) {
+  return [t('tThWho')].concat(multi ? [t('thDevice')] : [], TASKS.map((k) => t('tkShort')[k]), ['SUS']);
+}
+function testRow(x, multi) {
+  return [x.id].concat(multi ? [x.device === S.did ? t('repThis') : x.device] : [], TASKS.map((k) => testCell((x.tasks || []).find((y) => y.k === k))), [x.sus == null ? '—' : String(x.sus)]);
+}
+// Успешность и среднее время по каждой задаче
+function testSummary(st) {
+  return TASKS.map((k) => {
+    const all = st.tests.map((x) => (x.tasks || []).find((y) => y.k === k)).filter(Boolean);
+    const ok = all.filter((y) => y.ok);
+    const avg = ok.length ? Math.round(ok.reduce((a, y) => a + y.sec, 0) / ok.length) : 0;
+    return [t('tk')[k], ok.length + ' / ' + all.length, ok.length ? clock(avg) : '—'];
+  });
+}
+function vTest() {
+  const run = S.run;
+  if (run && run.phase === 'sus') {
+    const qs = t('susQ').map((q, i) => `<div class="susq"><p><b>${i + 1}.</b> ${esc(q)}</p><div class="chips sus" data-q="${i}">${[1, 2, 3, 4, 5].map((v) => `<button type="button" class="chip${susAns[i] === v ? ' on' : ''}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('');
+    return `<section class="wrap more test">
+      <h2>${esc(t('susTitle'))}</h2>
+      <p>${esc(t('susText'))}</p>
+      <p class="muted small">${esc(t('susScale'))}</p>
+      <div class="box">${qs}
+        <label for="tnote">${esc(t('susNote'))}</label>
+        <textarea id="tnote" maxlength="300" rows="3" placeholder="${esc(t('susNotePh'))}"></textarea>
+        <button type="button" class="btn" id="tsave" ${susAns.filter(Boolean).length === 10 ? '' : 'disabled'}>${esc(t('susSave'))}</button>
+      </div>
+    </section>`;
+  }
+  const rows = S.tests.map((x) => testRow(x, false));
+  const active = run && (run.phase === 'ready' || run.phase === 'run');
+  const last = S.tests[S.tests.length - 1];
+  return `<section class="wrap more test">
+    <h2>${esc(t('tTitle'))}</h2>
+    <p>${esc(t('tText'))}</p>
+    <ol class="steps">${TASKS.map((k, i) => `<li><b>${i + 1}</b>${esc(t('tk')[k])}</li>`).join('')}</ol>
+    <ul class="ticks">${t('tRules').map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    ${last && last.sus != null && !active ? `<p class="note ok">${esc(t('tSaved', { id: last.id, sus: last.sus, grade: t(last.sus >= 68 ? 'susGood' : 'susLow') }))}</p>` : ''}
+    <div class="btns">
+      ${active ? `<button type="button" class="btn danger" id="tstop">${esc(t('tStop', { id: run.id }))}</button>` : `<button type="button" class="btn" id="tstart">${esc(t('tStart', { id: 'T' + (S.tests.length + 1) }))}</button>`}
+      <a class="btn ghost dark" href="#report">${esc(t('tToReport'))}</a>
+    </div>
+    ${rows.length ? `<h3>${esc(t('tDoneTitle', { n: rows.length }))}</h3><div class="scroll"><table class="rtab"><thead><tr>${testHead(false).map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+  </section>`;
+}
+function bindTest() {
+  const st = $('#tstart');
+  if (st) st.addEventListener('click', () => {
+    const stash = S.run && S.run.stash ? S.run.stash : { profile: S.profile, apps: S.apps };
+    S.run = { id: 'T' + (S.tests.length + 1), ts: Date.now(), step: 0, phase: 'ready', tasks: [], stash };
+    S.profile = null;
+    S.apps = [];
+    susAns = [];
+    cleanSlate();
+    save();
+    updateBadge();
+    logEv('test', S.run.id + ':begin');
+    drawTestBar();
+    location.hash = 'map';
+  });
+  const sp = $('#tstop');
+  if (sp) sp.addEventListener('click', () => {
+    logEv('test', S.run.id + ':stop');
+    endRun();
+    render();
+  });
+  document.querySelectorAll('.chips.sus').forEach((box) => box.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    susAns[+box.dataset.q] = +b.dataset.v;
+    box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
+    $('#tsave').disabled = susAns.filter(Boolean).length !== 10;
+  }));
+  const sv = $('#tsave');
+  if (sv) sv.addEventListener('click', () => {
+    if (susAns.filter(Boolean).length !== 10) return;
+    const run = S.run;
+    const sus = susScore(susAns.slice(0, 10));
+    const note = $('#tnote').value.trim().replace(/\s+/g, ' ').slice(0, 300);
+    S.tests.push({ id: run.id, ts: run.ts, tasks: run.tasks, sus, ans: susAns.slice(0, 10), note, lang: S.lang });
+    susAns = [];
+    endRun();
+    logEv('test', run.id + ':sus=' + sus);
+    render();
+    window.scrollTo(0, 0);
+  });
+}
+
+/* ---------- О данных и безопасности ---------- */
+function vAbout() {
+  const hh = OPPS.filter((o) => (o.src || '').includes('hh.kz')).length;
+  const list = (arr) => `<ul class="ticks">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  return `<section class="wrap more about">
+    <h2>${esc(t('abTitle'))}</h2>
+    <div class="box"><h3>${esc(t('abDataT'))}</h3>${list(t('abData').map((x) => x.split('{n}').join(hh).split('{date}').join(CONFIG.dataDate)).concat(CONFIG.auto ? [t('abAuto', { date: CONFIG.dataDate })] : []))}
+      <p class="links"><a class="link" target="_blank" rel="noopener" href="https://karaganda.hh.kz/vacancies/rabochie/bez_opyta_raboty">karaganda.hh.kz</a><a class="link" target="_blank" rel="noopener" href="https://inkaraganda.kz/trends/kak-najti-rabotu-molodym-karagandincam/">inkaraganda.kz</a><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
+    <div class="box"><h3>${esc(t('abApproxT'))}</h3>${list(t('abApprox'))}</div>
+    <div class="box"><h3>${esc(t('abStoreT'))}</h3>${list(t('abStore'))}</div>
+    <div class="box"><h3>${esc(t('abCheckT'))}</h3>${list(t('abCheck'))}</div>
+    <div class="box"><h3>${esc(t('abSafeT'))}</h3>${list(t('abSafe'))}</div>
+    <div class="box"><h3>${esc(t('abComplainT'))}</h3><p>${esc(t('abComplain'))}</p></div>
+  </section>`;
+}
+
+/* ---------- Роутер ---------- */
+function staticTexts() {
+  document.documentElement.lang = S.lang === 'kk' ? 'kk' : 'ru';
+  document.title = t('brand') + ' · ' + town();
+  $('#brand').textContent = t('brand');
+  $('#lang').textContent = t('langName');
+  $('#demo').textContent = t('testData', { date: CONFIG.dataDate });
+  $('#net').textContent = t('offline');
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+}
+function updateBadge() {
+  const n = S.apps.filter((a) => a.status === 'sent').length;
+  const b = $('#badge');
+  b.hidden = !n;
+  b.textContent = n;
+}
+function route() {
+  const h = location.hash.replace('#', '') || 'map';
+  if (h.startsWith('opp-')) return { name: 'opp', id: h.slice(4) };
+  if (h === 'report') return { name: 'more' };
+  return { name: ['map', 'quiz', 'list', 'apps', 'path', 'more', 'test', 'about'].includes(h) ? h : 'map' };
+}
+let lastRoute = '';
+let backTo = '#map';      // последний экран, не карточка вакансии
+let goingBack = false;    // нажали «Назад»: вернуть прокрутку
+const scrollAt = {};      // где был экран, когда с него ушли
+function render() {
+  const prevY = window.scrollY;
+  const r = route();
+  $('#toast').classList.remove('show');
+  let html;
+  if (r.name === 'opp') html = vOpp(r.id);
+  else html = { map: vMap, quiz: vQuiz, list: vList, apps: vApps, path: vPath, more: vMore, test: vTest, about: vAbout }[r.name]();
+  if (html === null) { location.hash = 'map'; return; }
+  view.innerHTML = html;
+  $('#demo').hidden = r.name === 'map';
+  if (r.name === 'map') bindMap();
+  if (r.name === 'quiz') bindQuiz();
+  if (r.name === 'list') bindList();
+  if (r.name === 'opp') bindOpp(r.id);
+  if (r.name === 'apps') bindApps();
+  if (r.name === 'path') bindPath();
+  if (r.name === 'more') bindMore();
+  if (r.name === 'test') bindTest();
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === r.name || (r.name === 'opp' && a.dataset.r === 'map') || ((r.name === 'test' || r.name === 'about') && a.dataset.r === 'more')));
+  const key = location.hash;
+  if (key !== lastRoute) {
+    if (lastRoute && !lastRoute.startsWith('#opp-')) scrollAt[lastRoute] = prevY;
+    if (r.name !== 'opp') backTo = key || '#map';
+    window.scrollTo(0, goingBack ? (scrollAt[key] || 0) : 0);
+    goingBack = false;
+    lastRoute = key;
+    if (r.name === 'opp') logEv('card', r.id);
+    else logEv('view', r.name);
+    if (key === '#report') { const box = $('#report'); if (box) box.scrollIntoView(); }
+  }
+  if (r.name !== 'more') wipeArmed = false;
+}
+
+/* ---------- Тема: светлая / тёмная ----------
+   Пока пользователь не выбрал, тема как в системе телефона. Выбор хранится на телефоне. */
+function isDark() {
+  const set = document.documentElement.dataset.theme;
+  if (set === 'dark' || set === 'light') return set === 'dark';
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function applyTheme() {
+  if (S.theme === 'dark' || S.theme === 'light') document.documentElement.dataset.theme = S.theme;
+  const dark = isDark();
+  document.documentElement.classList.toggle('is-dark', dark);
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = dark ? '#0a0e15' : '#f5f7fb';
+  const b = $('#theme');
+  b.setAttribute('aria-label', t(dark ? 'themeLight' : 'themeDark'));
+  b.title = b.getAttribute('aria-label');
+}
+$('#theme').addEventListener('click', () => {
+  S.theme = isDark() ? 'light' : 'dark';
+  logEv('theme', S.theme);
+  save();
+  applyTheme();
+});
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+}
+
+/* ---------- 5. Запуск ---------- */
+$('#lang').addEventListener('click', () => {
+  S.lang = S.lang === 'ru' ? 'kk' : 'ru';
+  logEv('lang', S.lang);
+  save();
+  staticTexts();
+  applyTheme();
+  render();
+});
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#quiz' && route().name === 'quiz' && !draft) startQuiz();
+  render();
+});
+const setNet = () => { $('#net').hidden = navigator.onLine !== false; };
+window.addEventListener('online', setNet);
+window.addEventListener('offline', setNet);
+
+staticTexts();
+applyTheme();
+updateBadge();
+setNet();
+drawTestBar();
+render();
+
+/* Свежие вакансии: на GitHub Pages файл vacancies.json раз в день обновляет tools/hh_update.py
+   через официальный API hh.ru. Если файла нет (например, внутри артефакта), остаётся срез из data.js. */
+if (location.protocol !== 'file:') {
+  fetch('vacancies.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !Array.isArray(d.items) || d.items.length < 5) return;
+      const ok = (o) => o && o.id && TYPES[o.type] && DISTRICTS[o.dist] && Array.isArray(o.tags) && o.title && o.src;
+      const fresh = d.items.filter(ok).map((o) => ({ ...o, tags: o.tags.filter((x) => DIRS[x]), sched: o.sched || ['full'], perks: o.perks || [] }));
+      if (fresh.length < 5) return;
+      const vid = (o) => ((o.src || '').match(/vacancy\/(\d+)/) || [])[1];
+      const freshIds = new Set(fresh.map(vid));
+      const applied = new Set((S.apps || []).map((a) => a.opp));
+      // госпрограмма остаётся; старые вакансии остаются, только если на них уже есть отклик
+      const keep = OPPS.filter((o) => !(o.src || '').includes('hh.kz') || (applied.has(o.id) && !freshIds.has(vid(o))));
+      OPPS.splice(0, OPPS.length, ...keep, ...fresh);
+      CONFIG.dataDate = d.date || CONFIG.dataDate;
+      CONFIG.auto = true;
+      render();
+    })
+    .catch(() => {});
+}
+
+// Офлайн-режим: работает на обычном хостинге (GitHub Pages и т.п.).
+if ('serviceWorker' in navigator) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+}
