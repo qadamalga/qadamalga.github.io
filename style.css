@@ -364,3 +364,7 @@ body.testing .toast { bottom: 200px; }
 .hhconf .btns { margin: 0; }
 .hhalt { margin: 6px 0 0; line-height: 1.5; }
 .hhalt .link { padding: 2px 0; text-align: left; }
+
+/* Быстрый фильтр «Без опыта»: обводка отличает его от переключателя типов */
+.chip.x, .app .chip.x { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.chip.x.on, .app .chip.x.on { box-shadow: none; }

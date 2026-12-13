@@ -89,8 +89,17 @@ function score(o, p) {
   return { s, max, pct, why: parts.filter((x) => x.why).map((x) => x.why), parts };
 }
 
+// Быстрый фильтр «Без опыта» на карте и в списке
+let noExp = false;
+const noExpChip = () => `<button type="button" class="chip x${noExp ? ' on' : ''}" data-x="noexp" aria-pressed="${noExp}">${esc(t('noExp'))} · ${OPPS.filter((o) => o.exp === 'none').length}</button>`;
+function toggleNoExp(box, where) {
+  noExp = !noExp;
+  logEv('filter', where + ':noexp=' + (noExp ? 'on' : 'off'));
+  const b = box.querySelector('[data-x="noexp"]');
+  b.classList.toggle('on', noExp); b.setAttribute('aria-pressed', String(noExp));
+}
 function ranked() {
-  return OPPS.map((o) => ({ o, r: score(o, S.profile) }))
+  return OPPS.filter((o) => !noExp || o.exp === 'none').map((o) => ({ o, r: score(o, S.profile) }))
     .sort((a, b) => b.r.s - a.r.s);
 }
 
@@ -254,7 +263,7 @@ function basemap() {
 }
 function vMap() {
   const p = S.profile;
-  const chips = ['all'].concat(Object.keys(GROUPS)).map((g) => `<button type="button" class="chip${mapGroup === g ? ' on' : ''}" data-g="${g}">${g === 'all' ? '' : badge(g, 18)}${esc(g === 'all' ? t('all') : L(GROUPS[g]))}</button>`).join('');
+  const chips = noExpChip() + ['all'].concat(Object.keys(GROUPS)).map((g) => `<button type="button" class="chip${mapGroup === g ? ' on' : ''}" data-g="${g}">${g === 'all' ? '' : badge(g, 18)}${esc(g === 'all' ? t('all') : L(GROUPS[g]))}</button>`).join('');
   const nDist = new Set(OPPS.map((o) => o.dist)).size;
   const nComp = new Set(OPPS.map((o) => o.company).filter(Boolean)).size;
   return `<section class="maphead"><div class="wrap">
@@ -333,9 +342,10 @@ function bindMap() {
   $('#groups').addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
     if (!b) return;
+    if (b.dataset.x) { toggleNoExp($('#groups'), 'map'); if (mapSel && noExp && OPPS.find((x) => x.id === mapSel).exp !== 'none') mapSel = null; drawMap(); return; }
     mapGroup = b.dataset.g;
     logEv('filter', 'map:' + mapGroup);
-    document.querySelectorAll('#groups .chip').forEach((c) => c.classList.toggle('on', c === b));
+    document.querySelectorAll('#groups .chip[data-g]').forEach((c) => c.classList.toggle('on', c === b));
     if (mapSel && mapGroup !== 'all' && TYPES[OPPS.find((x) => x.id === mapSel).type].group !== mapGroup) mapSel = null;
     drawMap();
   });
@@ -417,7 +427,7 @@ let query = '';
 function vList() {
   const p = S.profile;
   const types = ['all'].concat(Object.keys(TYPES));
-  const chips = types.map((k) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-f="${k}">${esc(k === 'all' ? t('all') : L(TYPES[k]))}</button>`).join('');
+  const chips = noExpChip() + types.map((k) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-f="${k}">${esc(k === 'all' ? t('all') : L(TYPES[k]))}</button>`).join('');
   const head = p
     ? `<div class="head"><h2>${esc(t('listTitle'))}</h2><a href="#quiz" class="link" id="retake">${esc(t('listRetake'))}</a></div>`
     : `<h2>${esc(t('listAllTitle'))}</h2><div class="note"><p>${esc(t('listNoProfile'))}</p><a class="btn" href="#quiz">${esc(t('heroGo'))}</a></div>`;
@@ -457,9 +467,10 @@ function bindList() {
   $('#chips').addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
     if (!b) return;
+    if (b.dataset.x) { toggleNoExp($('#chips'), 'list'); listResults(); return; }
     filter = b.dataset.f;
     logEv('filter', 'list:' + filter);
-    document.querySelectorAll('#chips .chip').forEach((c) => c.classList.toggle('on', c === b));
+    document.querySelectorAll('#chips .chip[data-f]').forEach((c) => c.classList.toggle('on', c === b));
     listResults();
   });
   const rt = $('#retake');
@@ -669,26 +680,25 @@ function vPath() {
     ${compare(pathDir)}
   </section>`;
 }
+// Сколько платят по направлению — только по реальным вакансиям сайта (нижняя граница «от»)
 function compare(dir) {
-  const c = CAREERS[dir];
-  if (!c) return '';
-  const here = { sal: c.local, rent: CONFIG.rentLocal, liv: CONFIG.livingLocal };
-  const big = { sal: c.big, rent: CONFIG.rentBig, liv: CONFIG.livingBig };
-  here.left = here.sal - here.rent - here.liv;
-  big.left = big.sal - big.rent - big.liv;
-  const max = Math.max(here.sal, big.sal, 1);
-  const w = (n) => Math.max(0, Math.round((n / max) * 100));
-  const rows = [['cmpSalary', 'sal'], ['cmpRent', 'rent'], ['cmpLiving', 'liv'], ['cmpLeft', 'left']].map(([lbl, k]) => `
-    <div class="crow${k === 'left' ? ' strong' : ''}">
-      <span class="clbl">${esc(t(lbl))}</span>
-      <div class="cbar"><i class="h" style="width:${w(here[k])}%"></i><span>${esc(t('cmpHere'))}: ${money(here[k])} ₸</span></div>
-      <div class="cbar"><i class="b" style="width:${w(big[k])}%"></i><span>${esc(L(CONFIG.bigCity))}: ${money(big[k])} ₸</span></div>
+  const list = OPPS.filter((o) => o.tags.includes(dir) && o.per === 'month' && (o.pay || o.payTo))
+    .map((o) => ({ o, v: o.pay || o.payTo }))
+    .sort((a, b) => b.v - a.v);
+  if (list.length < 2) return `<div class="cmp"><h3>${esc(t('salTitle', { dir: L(DIRS[dir]), town: town() }))}</h3><p class="muted">${esc(t('salFew'))}</p></div>`;
+  const vals = list.map((x) => x.v).sort((a, b) => a - b);
+  const mid = vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2);
+  const max = vals[vals.length - 1];
+  const rows = list.slice(0, 5).map(({ o, v }) => `
+    <div class="crow">
+      <a class="clbl" href="#opp-${esc(o.id)}">${esc(L(o.title))} — ${esc(o.company || L(o.org))}</a>
+      <div class="cbar"><i class="h" style="width:${Math.max(8, Math.round((v / max) * 100))}%"></i><span>${esc(payText(o))}</span></div>
     </div>`).join('');
   return `<div class="cmp">
-    <h3>${esc(t('cmpTitle', { big: L(CONFIG.bigCity), job: L(c) }))}</h3>
+    <h3>${esc(t('salTitle', { dir: L(DIRS[dir]), town: town() }))}</h3>
+    <p class="crow strong"><span class="clbl">${esc(t('salMid', { mid: money(mid), min: money(vals[0]), max: money(max), n: vals.length }))}</span></p>
     ${rows}
-    <p class="muted small">${esc(t('cmpNote'))}</p>
-    <p class="soft">${esc(t('cmpLeave'))}</p>
+    <p class="muted small">${esc(t('salNote', { date: CONFIG.dataDate }))}</p>
   </div>`;
 }
 function bindPath() {
