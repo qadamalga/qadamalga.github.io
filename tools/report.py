@@ -75,9 +75,9 @@ def stats(sets):
                 s["cards"][e.get("d")] += 1
                 s["titles"][e.get("d")] = e.get("text") or e.get("d")
                 opened.add(e.get("d"))
-            if e.get("a") == "open_hh":
+            if e.get("a") in ("open_hh", "open_src"):
                 s["to_hh"] += 1
-            if e.get("a") in ("apply_wa", "apply_copy", "apply_hh"):
+            if e.get("a") in ("apply_wa", "apply_copy", "apply_hh", "apply_src"):
                 s["applied"] += 1
             s["trail"].append((e["ts"], d.get("device"), e.get("act") or e.get("a"), e.get("text") or e.get("d", "")))
         s["sessions"] += sessions
@@ -141,7 +141,7 @@ def build(sets, out):
     add_table(doc, ["Показатель", "Значение"], [["Период", period], ["Действий", s["events"]], ["Сессий", s["sessions"]], ["Устройств", len(sets)]])
 
     doc.add_heading("Воронка: от просмотра до оффера", 1)
-    funnel = [("Открыли вакансий", s["opened"]), ("Перешли на hh.kz", s["to_hh"]), ("Откликов", s["applied"]), ("Приглашений", s["invited"]),
+    funnel = [("Открыли вакансий", s["opened"]), ("Перешли на сайт вакансии", s["to_hh"]), ("Откликов", s["applied"]), ("Приглашений", s["invited"]),
               ("Собеседований", s["done"]), ("Офферов", s["offers"])]
     base = s["opened"] or 1
     add_table(doc, ["Шаг", "Количество", "Доля от просмотров"], [[k, v, f"{v / base:.0%}"] for k, v in funnel])

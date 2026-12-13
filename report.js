@@ -127,8 +127,8 @@ function calcStats(datasets) {
       const day = dayKey(e.ts);
       s.byDay[day] = (s.byDay[day] || 0) + 1;
       if (e.a === 'card') { s.cards[e.d] = (s.cards[e.d] || 0) + 1; openedHere.add(e.d); }
-      if (e.a === 'open_hh') s.toHh++;
-      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh') s.applied++;
+      if (e.a === 'open_hh' || e.a === 'open_src') s.toHh++;
+      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src') s.applied++;
       s.trail.push(Object.assign({ device: ds.device }, e));
     });
     s.opened += openedHere.size;

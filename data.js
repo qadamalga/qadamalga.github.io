@@ -1,9 +1,8 @@
 /* =========================================================
    ДАННЫЕ САЙТА. Здесь меняется всё содержимое без правки логики.
-   Компании реальные и работают в Караганде и области,
-   но вакансии, зарплаты и расположение на схеме — ПРИМЕРЫ.
-   Перед сдачей сверьте с hh.kz, enbek.kz и сайтами компаний,
-   а номера HR впишите в поле phone только после согласия компании.
+   Вакансии — реальные объявления (ссылка на оригинал в src, дата в pub).
+   Расположение на карте — примерное, по району. Номера HR впишите
+   в поле phone только после согласия компании.
    ========================================================= */
 
 const CONFIG = {
@@ -88,7 +87,7 @@ const CAREERS = {
   office:    { ru: 'Специалист по продажам',   kk: 'Сату маманы',              local: 250000, big: 350000 }
 };
 
-/* Возможности — РЕАЛЬНЫЕ вакансии и стажировки Караганды с hh.kz (срез на CONFIG.dataDate)
+/* Возможности — РЕАЛЬНЫЕ вакансии и стажировки Караганды с hh.kz, zarplata.kz и knopka.kz (срез на CONFIG.dataDate)
    У каждой есть src — ссылка на вакансию.
    Поля:
    id      — уникальный код, не меняйте у существующих (на нём хранятся отклики)
@@ -161,6 +160,29 @@ const OPPS = [
     title: { ru: "Комплектовщик заказов (посменно)", kk: "Тапсырыс жинаушы (ауысыммен)" }, addr: "пр. Бухар-Жырау, 70", src: "https://karaganda.hh.kz/vacancy/138941689" },
   { id: 'h30', pub: '07.12.2026', type: 'task', tags: ['food'], dist: 'old', exp: 'none', sched: ['part',  'shift'], perks: [], pay: 0, payTo: 0, per: 'month', net: null, phone: '', company: "Burger King (ТОО QSR)",
     title: { ru: "Сотрудник ресторана", kk: "Мейрамхана қызметкері" }, addr: "Караганда", src: "https://karaganda.hh.kz/vacancy/140218576" },
+  // ---- zarplata.kz и knopka.kz (проверены 13.12.2026; только с названным работодателем; район на карте примерный)
+  { id: 'z01', pub: '11.12.2026', type: 'job', tags: ['finance'], dist: 'center', exp: 'some', sched: ['full'], perks: [], pay: 250000, payTo: 300000, per: 'month', net: true, phone: '', company: "Ирбис 2016",
+    title: { ru: "Специалист по дебиторской задолженности", kk: "Дебиторлық берешек жөніндегі маман" }, addr: "ул. Жамбыла, 42", src: "https://zarplata.kz/vacancy/153276" },
+  { id: 'z02', pub: '11.12.2026', type: 'job', tags: ['office'], dist: 'uv', exp: 'none', sched: ['full'], perks: [], pay: 200000, payTo: 300000, per: 'month', net: null, phone: '', company: "NovuMedical",
+    title: { ru: "Продавец-консультант в демонстрационный центр", kk: "Демонстрациялық орталықтағы сатушы-кеңесші" }, addr: "ул. Абая, 76-А", src: "https://zarplata.kz/vacancy/141762" },
+  { id: 'z03', pub: '10.12.2026', type: 'job', tags: ['logistics', 'office'], dist: 'uv', exp: 'some', sched: ['full'], perks: [], pay: 230000, payTo: 253000, per: 'month', net: null, phone: '', company: "Guljan",
+    title: { ru: "Оператор приёмки в офис супермаркета", kk: "Супермаркет кеңсесіндегі қабылдау операторы" }, addr: "мкр Степной-1, 5-А", src: "https://zarplata.kz/vacancy/141500" },
+  { id: 'z04', pub: '11.12.2026', type: 'job', tags: ['logistics'], dist: 'uv', exp: 'none', sched: ['shift'], perks: [], pay: 175000, payTo: 192500, per: 'month', net: null, phone: '', company: "Guljan",
+    title: { ru: "Грузчик в супермаркет", kk: "Супермаркеттегі жүкші" }, addr: "мкр Степной-1, 5-А", src: "https://zarplata.kz/vacancy/141498" },
+  { id: 'k01', pub: '13.12.2026', type: 'job', tags: ['finance'], dist: 'old', exp: 'none', sched: ['full'], perks: [], pay: 450000, payTo: 450000, per: 'month', net: null, phone: '', company: "ТОО «Лидер-2010»",
+    title: { ru: "Помощник бухгалтера", kk: "Бухгалтер көмекшісі" }, addr: "ул. Ипподромная, 5/6", src: "https://knopka.kz/pomoshhnik-buhgaltera--2030195.html" },
+  { id: 'k02', pub: '13.12.2026', type: 'task', tags: ['tech'], dist: 'center', exp: 'some', sched: ['part'], perks: [], pay: 150000, payTo: 150000, per: 'month', net: null, phone: '', company: "ТОО «Торговый дом \"Шыгыс\"»",
+    title: { ru: "Электрик участка", kk: "Учаске электригі" }, addr: "ул. Космонавтов, 1Б", src: "https://knopka.kz/rabota-elektrik-uchastka--2030280.html" },
+  { id: 'k03', pub: '13.12.2026', type: 'job', tags: ['mining'], dist: 'old', exp: 'some', sched: ['shift'], perks: [], pay: 239000, payTo: 239000, per: 'month', net: null, phone: '', company: "ТОО «Гол Д Али»",
+    title: { ru: "Техник-маркшейдер (вахта 3/3)", kk: "Маркшейдер-техник (вахта 3/3)" }, addr: "Октябрьский район", src: "https://knopka.kz/vakansija-tehnik-markshejder--2029902.html" },
+  { id: 'k04', pub: '13.12.2026', type: 'job', tags: ['it', 'office'], dist: 'old', exp: 'some', sched: ['full'], perks: [], pay: 250000, payTo: 250000, per: 'month', net: null, phone: '', company: "ТОО «Карагандинская региональная энергетическая компания»",
+    title: { ru: "Специалист по внутренней безопасности", kk: "Ішкі қауіпсіздік жөніндегі маман" }, addr: "учётный квартал 108, строение 7", src: "https://knopka.kz/rabota-specialist-po-vnutrennej-bezopasnosti--2029292.html" },
+  { id: 'k05', pub: '13.12.2026', type: 'task', tags: ['finance', 'food'], dist: 'center', exp: 'some', sched: ['part'], perks: [], pay: 350000, payTo: 350000, per: 'month', net: null, phone: '', company: "ТОО «Карагандинский мелькомбинат»",
+    title: { ru: "Бухгалтер", kk: "Бухгалтер" }, addr: "ул. Резника, 5", src: "https://knopka.kz/buhgalter-srednej-kvalifikacii--2028193.html" },
+  { id: 'k06', pub: '12.12.2026', type: 'job', tags: ['food'], dist: 'uv', exp: 'some', sched: ['full'], perks: [], pay: 270000, payTo: 270000, per: 'month', net: null, phone: '', company: "ТОО «Алып-2008»",
+    title: { ru: "Кондитер", kk: "Кондитер" }, addr: "мкр Степной-3, 3Б", src: "https://knopka.kz/rabota-konditer--2027568.html" },
+  { id: 'k07', pub: '12.12.2026', type: 'job', tags: ['mining', 'industry'], dist: 'old', exp: 'some', sched: ['full'], perks: [], pay: 380000, payTo: 380000, per: 'month', net: null, phone: '', company: "ТОО «Tas Komir Trade»",
+    title: { ru: "Машинист технологических установок", kk: "Технологиялық қондырғылар машинисі" }, addr: "ул. Красина, 7", src: "https://knopka.kz/vakansija-mashinist-tehnologicheskih-ustanovok--2027230.html" },
 ];
 // Название организации = название компании
 OPPS.forEach((o) => { if (!o.org) o.org = { ru: o.company, kk: o.company }; });

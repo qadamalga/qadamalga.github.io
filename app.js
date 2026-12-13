@@ -97,7 +97,7 @@ function ranked() {
 /* ---------- Общие куски разметки ---------- */
 function payText(o, full) {
   if (!o.pay && !o.payTo) return t('payNA');
-  let s = o.pay && o.payTo ? money(o.pay) + ' – ' + money(o.payTo) + ' ₸' : o.pay ? t('pay', { sum: money(o.pay) }) : t('payUpTo', { sum: money(o.payTo) });
+  let s = o.pay && o.pay === o.payTo ? money(o.pay) + ' ₸' : o.pay && o.payTo ? money(o.pay) + ' – ' + money(o.payTo) + ' ₸' : o.pay ? t('pay', { sum: money(o.pay) }) : t('payUpTo', { sum: money(o.payTo) });
   if (o.per === 'shift') s += ' ' + t('perShift');
   if (full && o.net !== null && o.net !== undefined) s += ', ' + t(o.net ? 'payNet' : 'payGross');
   return s;
@@ -105,7 +105,7 @@ function payText(o, full) {
 // Описание: своё (если задано в data.js) или собранное из данных вакансии
 function descText(o) {
   if (o.desc) return L(o.desc);
-  return t('descHh', { exp: t('expVal')[o.exp].toLowerCase(), sched: o.sched.map((k) => t('a4')[k].toLowerCase()).join(', ') });
+  return t('descHh', { site: srcSite(o) || 'hh.kz', exp: t('expVal')[o.exp].toLowerCase(), sched: o.sched.map((k) => t('a4')[k].toLowerCase()).join(', ') });
 }
 function card(o, r) {
   const pct = S.profile ? `<span class="pct">${esc(t('match', { p: r.pct }))}</span>` : '';
@@ -468,6 +468,8 @@ function bindList() {
 
 /* Карточка возможности и запись */
 const isHh = (o) => (o.src || '').includes('hh.kz');
+// Название сайта-источника для подписей: hh.kz, zarplata.kz, knopka.kz
+const srcSite = (o) => { try { return new URL(o.src).hostname.replace(/^www\./, '').replace(/^karaganda\./, ''); } catch (e) { return ''; } };
 let hhAsked = null; // карточка, где спросили «Получилось откликнуться на hh.kz?»
 let form = { name: '', when: 'any', phone: '', code: '', opp: '' };
 function vOpp(id) {
@@ -496,11 +498,11 @@ function vOpp(id) {
     ${why}
     ${perks ? `<h3>${esc(t('perksTitle'))}</h3><ul class="ticks">${perks}</ul>` : ''}
     ${isHh(o) ? `<p class="note small" id="hhacc">${esc(t('hhNeedAcc'))}</p>` : ''}
-    ${o.src ? `<a class="btn src" id="src" target="_blank" rel="noopener" href="${esc(o.src)}">${esc(t(isHh(o) ? 'srcHh' : 'srcGov'))}</a><p class="muted small">${esc(t(isHh(o) ? 'srcNote' : 'srcNoteGov', { date: CONFIG.dataDate, pub: o.pub || CONFIG.dataDate }))}</p>` : ''}
-    ${isHh(o) && !prev ? `<div class="note hhconf" id="hhconf"${hhAsked === o.id ? '' : ' hidden'}><p>${esc(t('hhAsk'))}</p>
+    ${o.src ? `<a class="btn src" id="src" target="_blank" rel="noopener" href="${esc(o.src)}">${esc(t('srcHh', { site: srcSite(o) }))}</a><p class="muted small">${esc(t(isHh(o) ? 'srcNote' : 'srcNoteOther', { site: srcSite(o), date: CONFIG.dataDate, pub: o.pub || CONFIG.dataDate }))}</p>` : ''}
+    ${o.src && !prev ? `<div class="note hhconf" id="hhconf"${hhAsked === o.id ? '' : ' hidden'}><p>${esc(t('hhAsk', { site: srcSite(o) }))}</p>
       <div class="btns"><button type="button" class="btn" id="hhyes">${esc(t('hhYes'))}</button><button type="button" class="btn ghost dark" id="hhno">${esc(t('hhNo'))}</button></div></div>` : ''}
-    ${isHh(o) ? `<p class="small hhalt">${esc(t('hhAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button></p>` : ''}
-    ${o.company && o.src && o.src.includes('hh.kz') ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
+    ${o.src ? `<p class="small hhalt">${esc(t(isHh(o) ? 'hhAlt' : 'srcAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button></p>` : ''}
+    ${o.company && o.src ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
 
     <div class="apply" id="apply">
       <h3>${esc(t('applyTitle'))}</h3>
@@ -559,14 +561,14 @@ function bindOpp(id) {
   $('#back').addEventListener('click', (e) => { e.preventDefault(); goingBack = true; location.hash = backTo; });
   const src = $('#src');
   // Переход на hh.kz — ещё не отклик: на hh нужен аккаунт. Отклик засчитываем, когда человек сам подтвердит.
-  if (src && isHh(o)) src.addEventListener('click', () => {
-    logEv('open_hh', id);
+  if (src) src.addEventListener('click', () => {
+    logEv(isHh(o) ? 'open_hh' : 'open_src', id);
     hhAsked = id;
     const c = $('#hhconf');
     if (c) setTimeout(() => { c.hidden = false; }, 600);
   });
   const hy = $('#hhyes');
-  if (hy) hy.addEventListener('click', () => { hhAsked = null; record(o, 'apply_hh'); });
+  if (hy) hy.addEventListener('click', () => { hhAsked = null; record(o, isHh(o) ? 'apply_hh' : 'apply_src'); });
   const hn = $('#hhno');
   if (hn) hn.addEventListener('click', () => { hhAsked = null; $('#hhconf').hidden = true; });
   const ta = $('#toapply');
@@ -817,8 +819,8 @@ function describe(e) {
   const d = e.d || '';
   if (e.a === 'view') return t('views')[d] || d;
   if (e.a === 'card' || e.a === 'point') return oppTitle(d);
-  if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh') { const [id, code] = d.split(' '); return oppTitle(id) + (code ? ' · ' + code : ''); }
-  if (e.a === 'open_hh') return oppTitle(d);
+  if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src') { const [id, code] = d.split(' '); return oppTitle(id) + (code ? ' · ' + code : ''); }
+  if (e.a === 'open_hh' || e.a === 'open_src') return oppTitle(d);
   if (e.a === 'test') return describeTest(d);
   if (e.a === 'district') return DISTRICTS[d] ? L(DISTRICTS[d]) : d;
   if (e.a === 'filter') {
@@ -978,7 +980,7 @@ function bindReport() {
 const TASKS = ['find', 'apply', 'status'];
 const TASK_DONE = {
   find: (e, run) => e.a === 'card' && run.quizDone,
-  apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh',
+  apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src',
   status: (e) => e.a === 'status' && /:(confirmed|done)$/.test(e.d)
 };
 let tick = null;
@@ -1162,12 +1164,13 @@ function bindTest() {
 
 /* ---------- О данных и безопасности ---------- */
 function vAbout() {
-  const hh = OPPS.filter((o) => (o.src || '').includes('hh.kz')).length;
+  const hh = OPPS.filter(isHh).length;
+  const other = OPPS.filter((o) => o.src && !isHh(o)).length;
   const list = (arr) => `<ul class="ticks">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   return `<section class="wrap more about">
     <h2>${esc(t('abTitle'))}</h2>
-    <div class="box"><h3>${esc(t('abDataT'))}</h3>${list(t('abData').map((x) => x.split('{n}').join(hh).split('{date}').join(CONFIG.dataDate)).concat(CONFIG.auto ? [t('abAuto', { date: CONFIG.dataDate })] : []))}
-      <p class="links"><a class="link" target="_blank" rel="noopener" href="https://karaganda.hh.kz/vacancies/rabochie/bez_opyta_raboty">karaganda.hh.kz</a><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
+    <div class="box"><h3>${esc(t('abDataT'))}</h3>${list(t('abData').map((x) => x.split('{n}').join(hh).split('{date}').join(CONFIG.dataDate)).concat(other ? [t('abDataOther', { m: other, date: CONFIG.dataDate })] : []).concat(CONFIG.auto ? [t('abAuto', { date: CONFIG.dataDate })] : []))}
+      <p class="links"><a class="link" target="_blank" rel="noopener" href="https://karaganda.hh.kz/vacancies/rabochie/bez_opyta_raboty">karaganda.hh.kz</a><a class="link" target="_blank" rel="noopener" href="https://zarplata.kz/">zarplata.kz</a><a class="link" target="_blank" rel="noopener" href="https://knopka.kz/">knopka.kz</a><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
     <div class="box"><h3>${esc(t('abApproxT'))}</h3>${list(t('abApprox'))}</div>
     <div class="box"><h3>${esc(t('abStoreT'))}</h3>${list(t('abStore'))}</div>
     <div class="box"><h3>${esc(t('abCheckT'))}</h3>${list(t('abCheck'))}</div>
