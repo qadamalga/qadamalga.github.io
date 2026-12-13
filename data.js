@@ -11,7 +11,11 @@ const CONFIG = {
   region: { ru: 'Карагандинская область', kk: 'Қарағанды облысы' },
   // Номер команды для заявок от работодателей и жалоб, формат 77001234567.
   adminPhone: '77003335023',
-  dataDate: '13.12.2026'
+  dataDate: '13.12.2026',
+  // Вычеты из зарплаты работника по Налоговому кодексу РК 2026 и проезд.
+  // ОПВ 10%, ВОСМС 2% (с дохода не выше 20 МЗП), ИПН 10% после вычета 30 МРП в месяц
+  // (вычет — по заявлению работника у одного работодателя). Автобус Караганды: 100 ₸ по карте или QR.
+  tax: { mrp: 4325, mzp: 85000, deductMrp: 30, opv: 0.10, vosms: 0.02, vosmsCapMzp: 20, ipn: 0.10, bus: 100, year: 2026 }
 };
 
 /* Районы на карте. lon/lat — центр района по OpenStreetMap (© участники OpenStreetMap).
@@ -165,3 +169,53 @@ const OPPS = [
 ];
 // Название организации = название компании
 OPPS.forEach((o) => { if (!o.org) o.org = { ru: o.company, kk: o.company }; });
+
+/* Лестница карьеры: что дальше после первой работы. РЕАЛЬНЫЕ открытые вакансии
+   Караганды с hh.kz для людей с опытом (lvl 2 — опыт 1–3 года, lvl 3 — от 3 лет).
+   Проверены вручную на CONFIG.dataDate. net: true — сумма указана на руки,
+   false — до вычета налогов. Первая ступень (старт) считается из OPPS. */
+const HH = 'https://karaganda.hh.kz/vacancy/';
+const LADDER = {
+  industry: [
+    { lvl: 2, title: { ru: 'Специалист по качеству', kk: 'Сапа жөніндегі маман' }, company: 'Kaz-metiz', pay: 330000, payTo: 0, net: true, src: HH + '139757076' },
+    { lvl: 2, title: { ru: 'Сервисный инженер-механик (вахта 15/15)', kk: 'Сервистік инженер-механик (вахта 15/15)' }, company: 'ZOOMLION CENTRAL ASIA', pay: 700000, payTo: 0, net: false, src: HH + '140303717' },
+    { lvl: 3, title: { ru: 'Начальник производственного цеха', kk: 'Өндірістік цех бастығы' }, company: 'Karadel Mechanics', pay: 700000, payTo: 0, net: true, src: HH + '139646110' },
+    { lvl: 3, title: { ru: 'Технолог производства', kk: 'Өндіріс технологы' }, company: 'ЦентрСнабСтрой', pay: 500000, payTo: 0, net: true, src: HH + '139610780' }
+  ],
+  mining: [
+    { lvl: 2, title: { ru: 'Полевой геолог', kk: 'Далалық геолог' }, company: 'Карагандинский институт изысканий', pay: 250000, payTo: 0, net: true, src: HH + '139774589' },
+    { lvl: 3, title: { ru: 'Главный механик', kk: 'Бас механик' }, company: 'KazMiningSolutions', pay: 600000, payTo: 1000000, net: true, src: HH + '140335043' },
+    { lvl: 3, title: { ru: 'Начальник участка буровзрывных работ', kk: 'Бұрғылау-жару жұмыстары учаскесінің бастығы' }, company: 'Explosion Solutions', pay: 600000, payTo: 700000, net: true, src: HH + '139919981' }
+  ],
+  tech: [
+    { lvl: 2, title: { ru: 'Сервисный инженер-механик (вахта 15/15)', kk: 'Сервистік инженер-механик (вахта 15/15)' }, company: 'ZOOMLION CENTRAL ASIA', pay: 700000, payTo: 0, net: false, src: HH + '140303717' },
+    { lvl: 3, title: { ru: 'Мастер электромонтажного участка', kk: 'Электр монтаждау учаскесінің шебері' }, company: 'НС Система', pay: 450000, payTo: 500000, net: true, src: HH + '139644752' },
+    { lvl: 3, title: { ru: 'Главный механик', kk: 'Бас механик' }, company: 'KazMiningSolutions', pay: 600000, payTo: 1000000, net: true, src: HH + '140335043' }
+  ],
+  it: [
+    { lvl: 2, title: { ru: 'Инженер-программист АСУТП', kk: 'ТП АБЖ инженер-бағдарламашысы' }, company: 'KAZPROM ENGINEERING', pay: 600000, payTo: 0, net: false, src: HH + '139702224' },
+    { lvl: 2, title: { ru: 'Мастер по ремонту компьютеров', kk: 'Компьютер жөндеу шебері' }, company: 'ElFORCE', pay: 270000, payTo: 450000, net: false, src: HH + '139819833' }
+  ],
+  finance: [
+    { lvl: 2, title: { ru: 'Бухгалтер', kk: 'Бухгалтер' }, company: '220 VOLT', pay: 360000, payTo: 0, net: true, src: HH + '140250451' },
+    { lvl: 2, title: { ru: 'Старший бухгалтер-калькулятор', kk: 'Аға бухгалтер-калькулятор' }, company: 'Алып-2008', pay: 360000, payTo: 390000, net: true, src: HH + '139961325' },
+    { lvl: 3, title: { ru: 'Бухгалтер-материалист', kk: 'Материалдық есеп бухгалтері' }, company: 'Бизнес Инжиниринг', pay: 550000, payTo: 0, net: true, src: HH + '140281585' },
+    { lvl: 3, title: { ru: 'Бухгалтер клиники', kk: 'Клиника бухгалтері' }, company: 'Line Rent', pay: 400000, payTo: 0, net: true, src: HH + '140390232' }
+  ],
+  logistics: [
+    { lvl: 2, title: { ru: 'Логист', kk: 'Логист' }, company: 'ЭКСПРЕСС ТРАНСПОРТ', pay: 450000, payTo: 0, net: true, src: HH + '139541215' },
+    { lvl: 2, title: { ru: 'Менеджер по железнодорожному транспорту', kk: 'Темір жол көлігі жөніндегі менеджер' }, company: 'Евразиан Фудс', pay: 400000, payTo: 0, net: true, src: HH + '140246559' }
+  ],
+  food: [
+    { lvl: 2, title: { ru: 'Кондитер-технолог', kk: 'Кондитер-технолог' }, company: 'Food group-K', pay: 450000, payTo: 0, net: true, src: HH + '140334291' },
+    { lvl: 2, title: { ru: 'Технолог кулинарии', kk: 'Аспаздық өнімдер технологы' }, company: 'АНТАРЕС 7', pay: 550000, payTo: 650000, net: true, src: HH + '139660257' },
+    { lvl: 3, title: { ru: 'Руководитель кулинарного цеха и пекарни', kk: 'Аспаздық цех пен наубайхана жетекшісі' }, company: 'Людмила-KZ (ТМ «Аян»)', pay: 0, payTo: 500000, net: false, src: HH + '139864370' },
+    { lvl: 3, title: { ru: 'Старший повар', kk: 'Аға аспаз' }, company: 'Well.kz', pay: 350000, payTo: 400000, net: true, src: HH + '140193529' }
+  ],
+  office: [
+    { lvl: 2, title: { ru: 'Офис-менеджер', kk: 'Офис-менеджер' }, company: 'Asia FerroAlloys', pay: 350000, payTo: 0, net: true, src: HH + '140120689' },
+    { lvl: 2, title: { ru: 'Менеджер по сопровождению сделок', kk: 'Мәмілелерді сүйемелдеу менеджері' }, company: 'CMK GROUP', pay: 350000, payTo: 400000, net: false, src: HH + '140246032' },
+    { lvl: 3, title: { ru: 'Категорийный менеджер', kk: 'Санат менеджері' }, company: 'Алып-2008', pay: 0, payTo: 700000, net: true, src: HH + '139514876' },
+    { lvl: 3, title: { ru: 'HR-менеджер', kk: 'HR-менеджер' }, company: 'Optimus kz', pay: 600000, payTo: 0, net: false, src: HH + '139508910' }
+  ]
+};

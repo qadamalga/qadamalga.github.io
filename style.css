@@ -368,3 +368,22 @@ body.testing .toast { bottom: 200px; }
 /* Быстрый фильтр «Без опыта»: обводка отличает его от переключателя типов */
 .chip.x, .app .chip.x { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .chip.x.on, .app .chip.x.on { box-shadow: none; }
+
+/* Сколько остаётся на руки */
+.th { margin: 18px 0; padding: 16px 18px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
+.th h3 { margin-top: 0; }
+.thtab { width: 100%; border-collapse: collapse; font-size: 15px; }
+.thtab td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.thtab td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.thtab tfoot td { border-bottom: 0; padding-top: 10px; font-weight: 800; font-size: 17px; color: var(--ink); }
+/* Лестница карьеры */
+.lad { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.lad li { padding: 12px 14px; border-radius: 18px; background: var(--soft); }
+.lad li.lr3 { margin-left: 0; }
+.lad li.lr2 { margin-left: 14px; }
+.lad li.lr1 { margin-left: 28px; }
+.lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lgrow { font-weight: 800; color: var(--ink); background: var(--gold); border-radius: 999px; padding: 2px 10px; font-size: 14px; white-space: nowrap; flex: none; }
+.lex { display: block; margin: 6px 0 0; font-size: 14px; color: var(--accentInk); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.is-dark .th { background: var(--cardBg); }
+.is-dark .lgrow { background: rgba(255,194,14,.42); }

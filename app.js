@@ -111,6 +111,44 @@ function payText(o, full) {
   if (full && o.net !== null && o.net !== undefined) s += ', ' + t(o.net ? 'payNet' : 'payGross');
   return s;
 }
+// Зарплата на руки по правилам 2026 (CONFIG.tax): ОПВ, ВОСМС, ИПН после вычета 30 МРП
+function deductions(gross) {
+  const x = CONFIG.tax;
+  const opv = Math.round(gross * x.opv);
+  const vosms = Math.round(Math.min(gross, x.mzp * x.vosmsCapMzp) * x.vosms);
+  const base = Math.max(0, gross - opv - vosms - x.mrp * x.deductMrp);
+  const ipn = Math.round(base * x.ipn);
+  return { opv, vosms, ipn, net: gross - opv - vosms - ipn };
+}
+const toNet = (v, isNet) => (isNet ? v : deductions(v).net);
+const median = (a) => { const v = a.slice().sort((x, y) => x - y); const n = v.length; return n % 2 ? v[(n - 1) / 2] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2); };
+// Блок «Сколько остаётся на руки» в карточке вакансии (только помесячная оплата)
+function takeHome(o) {
+  if (o.per !== 'month' || !(o.pay || o.payTo)) return '';
+  const v = o.pay || o.payTo;
+  const days = o.sched.includes('full') ? 22 : 15;
+  const bus = o.perks.includes('transport') ? 0 : CONFIG.tax.bus * 2 * days;
+  const rows = [];
+  let left;
+  if (o.net) {
+    rows.push([t('thNetPay'), money(v)]);
+    left = v - bus;
+  } else {
+    const d = deductions(v);
+    rows.push([t('thGross'), money(v)], [t('thOpv'), '−' + money(d.opv)], [t('thVosms'), '−' + money(d.vosms)], [t('thIpn'), d.ipn ? '−' + money(d.ipn) : '0']);
+    left = d.net - bus;
+  }
+  rows.push([bus ? t('thBus', { days }) : t('thBusFree'), bus ? '−' + money(bus) : '0']);
+  const bound = o.pay ? (o.payTo && o.payTo !== o.pay ? 'thFrom' : '') : 'thUpTo';
+  return `<div class="th" id="takehome">
+    <h3>${esc(t('thTitle'))}</h3>
+    <table class="thtab"><tbody>${rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])} ₸</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>${esc(t('thLeft'))}</td><td>≈ ${esc(money(Math.round(left / 100) * 100))} ₸</td></tr></tfoot></table>
+    ${bound ? `<p class="muted small">${esc(t(bound))}</p>` : ''}
+    ${o.net === null || o.net === undefined ? `<p class="muted small">${esc(t('thUnknown'))}</p>` : ''}
+    <p class="muted small">${esc(t('thNote', { y: CONFIG.tax.year, ded: money(CONFIG.tax.mrp * CONFIG.tax.deductMrp), bus: CONFIG.tax.bus }))}</p>
+  </div>`;
+}
 // Описание: своё (если задано в data.js) или собранное из данных вакансии
 function descText(o) {
   if (o.desc) return L(o.desc);
@@ -506,6 +544,7 @@ function vOpp(id) {
       <div><dt>${esc(t('paid'))}</dt><dd>${esc(payText(o, true))}</dd></div>
       <div><dt>${esc(t('when'))}</dt><dd>${esc(o.sched.map((k) => t('a4')[k]).join(', '))}</dd></div>
     </dl>
+    ${takeHome(o)}
     ${why}
     ${perks ? `<h3>${esc(t('perksTitle'))}</h3><ul class="ticks">${perks}</ul>` : ''}
     ${isHh(o) ? `<p class="note small" id="hhacc">${esc(t('hhNeedAcc'))}</p>` : ''}
@@ -677,8 +716,41 @@ function vPath() {
     <p class="muted">${esc(t('pathText'))}</p>
     <div class="chips" id="pdirs">${tabs}</div>
     <ol class="path">${steps}</ol>
+    ${ladder(pathDir)}
     ${compare(pathDir)}
   </section>`;
+}
+// Лестница карьеры: старт (вакансии без опыта с сайта) → опыт 1–3 года → от 3 лет (LADDER, hh.kz). Суммы на руки.
+function ladder(dir) {
+  const r1k = (v) => Math.round(v / 1000) * 1000;
+  const span = (x) => [toNet(x.pay || x.payTo, x.net), toNet(x.payTo || x.pay, x.net)];
+  const startOpps = OPPS.filter((o) => o.tags.includes(dir) && o.exp === 'none' && o.per === 'month' && (o.pay || o.payTo));
+  const items = LADDER[dir] || [];
+  const rungs = [
+    { k: 1, spans: startOpps.map(span), list: [] },
+    { k: 2, list: items.filter((i) => i.lvl === 2) },
+    { k: 3, list: items.filter((i) => i.lvl === 3) }
+  ].map((r) => {
+    const sp = r.spans || r.list.map(span);
+    return { ...r, lo: sp.length ? r1k(Math.min(...sp.map((x) => x[0]))) : 0, hi: sp.length ? r1k(Math.max(...sp.map((x) => x[1]))) : 0, n: sp.length };
+  });
+  const base = startOpps.length ? median(startOpps.map((o) => toNet(o.pay || o.payTo, o.net))) : 0;
+  const top = Math.max(...rungs.map((r) => r.hi), 1);
+  const html = rungs.slice().reverse().map((r) => {
+    const g = base && r.k > 1 && r.hi ? r.hi / base : 0;
+    const grow = g >= 1.1 ? `<span class="lgrow">${esc(t('ladUpTo', { x: g.toFixed(1).replace('.', t('decSep')) }))}</span>` : '';
+    const sumTxt = r.lo === r.hi ? '≈ ' + money(r.lo) : money(r.lo) + ' – ' + money(r.hi);
+    const sum = r.hi ? `<div class="cbar"><i class="h" style="width:${Math.max(12, Math.round((r.hi / top) * 100))}%"></i><span>${esc(sumTxt)} ₸ ${esc(t('payNet'))}</span></div>` : `<p class="muted small">${esc(t('ladNone'))}</p>`;
+    const ex = r.k === 1 ? (r.n ? `<p class="muted small">${esc(t('ladStartN', { n: r.n, mid: money(r1k(base)) }))}</p>` : '')
+      : r.list.map((i) => `<a class="lex" target="_blank" rel="noopener" href="${esc(i.src)}">${esc(L(i.title))} — ${esc(i.company)} · ${esc(payText(i, true))}</a>`).join('');
+    return `<li class="lr${r.k}"><div class="lhead"><b>${esc(t('ladStep')[r.k])}</b>${grow}</div>${sum}${ex}</li>`;
+  }).join('');
+  return `<div class="cmp ladder" id="ladder">
+    <h3>${esc(t('ladTitle', { dir: L(DIRS[dir]), town: town() }))}</h3>
+    <p class="muted">${esc(t('ladText'))}</p>
+    <ol class="lad">${html}</ol>
+    <p class="muted small">${esc(t('ladNote', { date: CONFIG.dataDate }))}</p>
+  </div>`;
 }
 // Сколько платят по направлению — только по реальным вакансиям сайта (нижняя граница «от»)
 function compare(dir) {
