@@ -102,7 +102,7 @@ function payText(o, full) {
   if (full && o.net !== null && o.net !== undefined) s += ', ' + t(o.net ? 'payNet' : 'payGross');
   return s;
 }
-// Описание: своё (у госпрограммы) или собранное из данных вакансии
+// Описание: своё (если задано в data.js) или собранное из данных вакансии
 function descText(o) {
   if (o.desc) return L(o.desc);
   return t('descHh', { exp: t('expVal')[o.exp].toLowerCase(), sched: o.sched.map((k) => t('a4')[k].toLowerCase()).join(', ') });
@@ -499,7 +499,7 @@ function vOpp(id) {
     ${o.src ? `<a class="btn src" id="src" target="_blank" rel="noopener" href="${esc(o.src)}">${esc(t(isHh(o) ? 'srcHh' : 'srcGov'))}</a><p class="muted small">${esc(t(isHh(o) ? 'srcNote' : 'srcNoteGov', { date: CONFIG.dataDate, pub: o.pub || CONFIG.dataDate }))}</p>` : ''}
     ${isHh(o) && !prev ? `<div class="note hhconf" id="hhconf"${hhAsked === o.id ? '' : ' hidden'}><p>${esc(t('hhAsk'))}</p>
       <div class="btns"><button type="button" class="btn" id="hhyes">${esc(t('hhYes'))}</button><button type="button" class="btn ghost dark" id="hhno">${esc(t('hhNo'))}</button></div></div>` : ''}
-    ${isHh(o) ? `<p class="small hhalt">${esc(t('hhAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button>${o.id !== 'gp1' && OPPS.some((x) => x.id === 'gp1') ? ` · <a class="link" href="#opp-gp1">${esc(t('hhAltGp'))}</a>` : ''}</p>` : ''}
+    ${isHh(o) ? `<p class="small hhalt">${esc(t('hhAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button></p>` : ''}
     ${o.company && o.src && o.src.includes('hh.kz') ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
 
     <div class="apply" id="apply">
@@ -1167,7 +1167,7 @@ function vAbout() {
   return `<section class="wrap more about">
     <h2>${esc(t('abTitle'))}</h2>
     <div class="box"><h3>${esc(t('abDataT'))}</h3>${list(t('abData').map((x) => x.split('{n}').join(hh).split('{date}').join(CONFIG.dataDate)).concat(CONFIG.auto ? [t('abAuto', { date: CONFIG.dataDate })] : []))}
-      <p class="links"><a class="link" target="_blank" rel="noopener" href="https://karaganda.hh.kz/vacancies/rabochie/bez_opyta_raboty">karaganda.hh.kz</a><a class="link" target="_blank" rel="noopener" href="https://inkaraganda.kz/trends/kak-najti-rabotu-molodym-karagandincam/">inkaraganda.kz</a><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
+      <p class="links"><a class="link" target="_blank" rel="noopener" href="https://karaganda.hh.kz/vacancies/rabochie/bez_opyta_raboty">karaganda.hh.kz</a><a class="link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></div>
     <div class="box"><h3>${esc(t('abApproxT'))}</h3>${list(t('abApprox'))}</div>
     <div class="box"><h3>${esc(t('abStoreT'))}</h3>${list(t('abStore'))}</div>
     <div class="box"><h3>${esc(t('abCheckT'))}</h3>${list(t('abCheck'))}</div>
@@ -1300,7 +1300,7 @@ if (location.protocol !== 'file:') {
       const vid = (o) => ((o.src || '').match(/vacancy\/(\d+)/) || [])[1];
       const freshIds = new Set(fresh.map(vid));
       const applied = new Set((S.apps || []).map((a) => a.opp));
-      // госпрограмма остаётся; старые вакансии остаются, только если на них уже есть отклик
+      // возможности не с hh остаются; старые вакансии остаются, только если на них уже есть отклик
       const keep = OPPS.filter((o) => !(o.src || '').includes('hh.kz') || (applied.has(o.id) && !freshIds.has(vid(o))));
       OPPS.splice(0, OPPS.length, ...keep, ...fresh);
       CONFIG.dataDate = d.date || CONFIG.dataDate;

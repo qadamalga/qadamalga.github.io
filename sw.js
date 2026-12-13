@@ -1,6 +1,6 @@
 /* Офлайн-режим: после первого открытия сайт работает без интернета.
    При изменении файлов увеличьте номер версии, чтобы телефоны обновили кэш. */
-const CACHE = 'youthera-v23';
+const CACHE = 'youthera-v24';
 const FILES = ['./', 'index.html', 'style.css', 'texts.js', 'mapbg.js', 'data.js', 'report.js', 'app.js', 'icon.svg', 'manifest.json'];
 
 self.addEventListener('install', (e) => {
