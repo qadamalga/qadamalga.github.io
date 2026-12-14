@@ -116,7 +116,9 @@ function calcStats(datasets) {
     const before = { events: s.events, sessions: s.sessions, applied: s.applied, invited: s.invited };
     const log = (ds.log || []).filter((e) => e && typeof e.ts === 'number' && typeof e.a === 'string').sort((x, y) => x.ts - y.ts);
     let prev = 0;
-    const openedHere = new Set();
+    // Воронка считает уникальные вакансии на устройстве: повторный клик, копирование + WhatsApp
+    // по одной вакансии = один отклик. Поэтому доля не бывает больше 100%.
+    const openedHere = new Set(); const toHhHere = new Set(); const appliedHere = new Set();
     log.forEach((e) => {
       s.events++;
       if (!prev || e.ts - prev > 30 * 60 * 1000) s.sessions++;
@@ -127,11 +129,13 @@ function calcStats(datasets) {
       const day = dayKey(e.ts);
       s.byDay[day] = (s.byDay[day] || 0) + 1;
       if (e.a === 'card') { s.cards[e.d] = (s.cards[e.d] || 0) + 1; openedHere.add(e.d); }
-      if (e.a === 'open_hh' || e.a === 'open_src') s.toHh++;
-      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo') s.applied++;
+      const vid = String(e.d || '').split(' ')[0];
+      if (e.a === 'open_hh' || e.a === 'open_src') toHhHere.add(vid);
+      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo') { appliedHere.add(vid); openedHere.add(vid); }
       s.trail.push(Object.assign({ device: ds.device }, e));
     });
-    s.opened += openedHere.size;
+    toHhHere.forEach((v) => openedHere.add(v));
+    s.opened += openedHere.size; s.toHh += toHhHere.size; s.applied += appliedHere.size;
     (ds.apps || []).forEach((a) => {
       s.sent++;
       if (a.status === 'confirmed' || a.status === 'done') s.invited++;

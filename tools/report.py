@@ -61,7 +61,8 @@ def stats(sets):
          "offers": 0, "trail": [], "per_device": [], "tests": []}
     for d in sets:
         log = sorted((e for e in d["log"] if isinstance(e, dict) and isinstance(e.get("ts"), (int, float))), key=lambda e: e["ts"])
-        prev, opened, sessions = 0, set(), 0
+        # уникальные вакансии на устройстве: повторы и копирование + WhatsApp = один отклик
+        prev, opened, sessions, to_hh, applied = 0, set(), 0, set(), set()
         for e in log:
             s["events"] += 1
             if not prev or e["ts"] - prev > SESSION_GAP:
@@ -75,13 +76,17 @@ def stats(sets):
                 s["cards"][e.get("d")] += 1
                 s["titles"][e.get("d")] = e.get("text") or e.get("d")
                 opened.add(e.get("d"))
+            vid = str(e.get("d") or "").split(" ")[0]
             if e.get("a") in ("open_hh", "open_src"):
-                s["to_hh"] += 1
-            if e.get("a") in ("apply_wa", "apply_copy", "apply_hh", "apply_src"):
-                s["applied"] += 1
+                to_hh.add(vid)
+            if e.get("a") in ("apply_wa", "apply_copy", "apply_hh", "apply_src", "apply_demo"):
+                applied.add(vid)
             s["trail"].append((e["ts"], d.get("device"), e.get("act") or e.get("a"), e.get("text") or e.get("d", "")))
         s["sessions"] += sessions
+        opened |= to_hh | applied
         s["opened"] += len(opened)
+        s["to_hh"] += len(to_hh)
+        s["applied"] += len(applied)
         apps = d.get("apps") or []
         inv = sum(1 for a in apps if a.get("status") in ("confirmed", "done"))
         s["sent"] += len(apps)
