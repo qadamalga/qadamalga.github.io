@@ -1398,18 +1398,29 @@ async function aiAsk(q, vid) {
   ai.busy = true;
   aiDraw();
   logEv('ai_ask', vid ? 'prep:' + vid : 'chat');
-  const ctl = window.AbortController ? new AbortController() : null;
-  const timer = setTimeout(() => ctl && ctl.abort(), 30000);
-  try {
-    const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, lang: S.lang, id: vid || '' }), signal: ctl ? ctl.signal : undefined });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok && d.answer) { ai.msgs.push({ who: 'bot', text: d.answer }); logEv('ai_ok', (d.ids || []).join(',')); }
-    else { ai.msgs.push({ who: 'bot', err: true, text: t(r.status === 429 ? 'aiBusy' : 'aiErr') }); logEv('ai_fail', r.status); }
-  } catch (e) {
-    ai.msgs.push({ who: 'bot', err: true, text: t(navigator.onLine === false ? 'aiOff' : 'aiErr') });
-    logEv('ai_fail', 'net');
+  // Длинный ответ (подготовка к собеседованию) может идти до минуты; при сбое сервера пробуем ещё раз.
+  let fail = 'net';
+  for (let i = 0; i < 2; i++) {
+    const ctl = window.AbortController ? new AbortController() : null;
+    const timer = setTimeout(() => ctl && ctl.abort(), 60000);
+    try {
+      const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, lang: S.lang, id: vid || '' }), signal: ctl ? ctl.signal : undefined });
+      const d = await r.json().catch(() => ({}));
+      clearTimeout(timer);
+      if (r.ok && d.answer) { ai.msgs.push({ who: 'bot', text: d.answer }); logEv('ai_ok', (d.ids || []).join(',')); fail = ''; break; }
+      fail = r.status;
+      if (r.status === 429 || r.status < 500) break;
+    } catch (e) {
+      clearTimeout(timer);
+      fail = e && e.name === 'AbortError' ? 'timeout' : 'net';
+      if (navigator.onLine === false) break;
+    }
+    if (i === 0) await new Promise((res) => setTimeout(res, 1500));
   }
-  clearTimeout(timer);
+  if (fail) {
+    ai.msgs.push({ who: 'bot', err: true, text: t(fail === 429 ? 'aiBusy' : navigator.onLine === false ? 'aiOff' : 'aiErr') });
+    logEv('ai_fail', fail);
+  }
   ai.busy = false;
   aiDraw();
 }
