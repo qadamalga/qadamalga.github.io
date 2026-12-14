@@ -52,7 +52,7 @@ def load(paths):
 
 
 def fmt(ts):
-    return datetime.fromtimestamp(ts / 1000).strftime("%d.%m.%Y %H:%M")
+    return datetime.fromtimestamp(ts / 1000).strftime("%d.%m.%Y")
 
 
 def stats(sets):
@@ -133,7 +133,7 @@ def build(sets, out):
     style.font.size = Pt(10.5)
     h = doc.add_heading("Отчёт Qadamalga — карта первой работы Караганды", 0)
     h.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p = doc.add_paragraph(f"Сформирован {datetime.now():%d.%m.%Y %H:%M}. Устройств: {len(sets)}. Данные без имён и номеров телефонов.")
+    p = doc.add_paragraph(f"Сформирован {datetime.now():%d.%m.%Y}. Устройств: {len(sets)}. Данные без имён и номеров телефонов.")
     p.runs[0].font.color.rgb = RGBColor(0x5B, 0x66, 0x78)
 
     doc.add_heading("Итоги", 1)
@@ -183,7 +183,7 @@ def build(sets, out):
                 doc.add_paragraph(f"{x.get('id')} ({x.get('device')}): «{x['note']}»")
 
     doc.add_heading("Цифровой след", 1)
-    add_table(doc, ["Время", "Устройство", "Действие", "Подробно"], [[fmt(ts), dev, act, text] for ts, dev, act, text in s["trail"]])
+    add_table(doc, ["Устройство", "Действие", "Подробно"], [[dev, act, text] for ts, dev, act, text in s["trail"]])
 
     doc.save(out)
     print(f"Готово: {out}. Действий: {s['events']}, устройств: {len(sets)}.")

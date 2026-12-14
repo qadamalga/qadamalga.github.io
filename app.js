@@ -141,7 +141,7 @@ function takeHome(o) {
   rows.push([bus ? t('thBus', { days }) : t('thBusFree'), bus ? '−' + money(bus) : '0']);
   const bound = o.pay ? (o.payTo && o.payTo !== o.pay ? 'thFrom' : '') : 'thUpTo';
   return `<div class="th" id="takehome">
-    <h3>${esc(t('thTitle'))}</h3>
+    <h3>${esc(t('thHead'))}</h3>
     <table class="thtab"><tbody>${rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])} ₸</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>${esc(t('thLeft'))}</td><td>≈ ${esc(money(Math.round(left / 100) * 100))} ₸</td></tr></tfoot></table>
     ${bound ? `<p class="muted small">${esc(t(bound))}</p>` : ''}
@@ -932,10 +932,11 @@ function myData() {
     // к каждому действию добавляем понятное описание: его читает скрипт report.py
     log: S.log.map((e) => ({ ts: e.ts, a: e.a, d: e.d, act: t('act')[e.a] || e.a, text: describe(e) })) };
 }
-function fmtTime(ts, short) {
+// Только дата, без часов и минут: время действий в отчёте не показываем
+function fmtTime(ts) {
   const d = new Date(ts);
   const p = (n) => String(n).padStart(2, '0');
-  return p(d.getDate()) + '.' + p(d.getMonth() + 1) + (short ? '' : '.' + d.getFullYear()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
 }
 const oppTitle = (id) => { const o = OPPS.find((x) => x.id === id); return o ? L(o.title) + ' — ' + (o.company || L(o.org)) : id; };
 // Понятное описание одного действия журнала
@@ -1000,7 +1001,7 @@ function vReport() {
     <h4>${esc(t('repByAction'))}</h4>${tbl([t('thAction'), t('thCount')], acts.map(([k, n]) => [t('act')[k] || k, n]))}
     ${top.length ? `<h4>${esc(t('repTop'))}</h4>${tbl([t('thTitle'), t('thCount')], top.map(([id, n]) => [oppTitle(id), n]))}` : ''}
     <h4>${esc(t('repByDay'))}</h4>${tbl([t('thDate'), t('thCount')], days.map(([d, n]) => [d.split('-').reverse().join('.'), n]))}
-    <h4>${esc(t('repTrail', { n: trail.length }))}</h4>${tbl([t('thTime'), t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), trail.map((e) => [fmtTime(e.ts, true), t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])))}
+    <h4>${esc(t('repTrail', { n: trail.length }))}</h4>${tbl([t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), trail.map((e) => [t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])))}
     ` : `<p class="muted">${esc(t('repEmpty'))}</p>`}
     ${st.tests.length ? `<h4>${esc(t('tRepTitle'))}</h4>
       <p>${esc(t('tRepSus', { sus: st.susAvg, n: st.tests.length }))}</p>
@@ -1043,8 +1044,8 @@ function reportBlocks() {
       { table: { head: testHead(multi), widths: multi ? [0.14, 0.14, 0.18, 0.18, 0.18, 0.18] : [0.16, 0.21, 0.21, 0.21, 0.21], rows: st.tests.map((x) => testRow(x, multi)) } },
       ...st.tests.filter((x) => x.note).map((x) => ({ muted: x.id + ': «' + x.note + '»' }))] : []),
     { h2: t('repTrail', { n: st.trail.length }) },
-    { table: { head: [t('thTime'), t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), widths: multi ? [0.2, 0.2, 0.45, 0.15] : [0.2, 0.22, 0.58],
-      rows: st.trail.map((e) => [fmtTime(e.ts), t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])) } },
+    { table: { head: [t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), widths: multi ? [0.28, 0.54, 0.18] : [0.3, 0.7],
+      rows: st.trail.map((e) => [t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])) } },
     { muted: t('privText') }
   ];
   return blocks.filter((b) => !b.table || b.table.rows.length);
