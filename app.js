@@ -740,7 +740,7 @@ function ladder(dir) {
     const g = base && r.k > 1 && r.hi ? r.hi / base : 0;
     const grow = g >= 1.1 ? `<span class="lgrow">${esc(t('ladUpTo', { x: g.toFixed(1).replace('.', t('decSep')) }))}</span>` : '';
     const sumTxt = r.lo === r.hi ? '≈ ' + money(r.lo) : money(r.lo) + ' – ' + money(r.hi);
-    const sum = r.hi ? `<div class="cbar"><i class="h" style="width:${Math.max(12, Math.round((r.hi / top) * 100))}%"></i><span>${esc(sumTxt)} ₸ ${esc(t('payNet'))}</span></div>` : `<p class="muted small">${esc(t('ladNone'))}</p>`;
+    const sum = r.hi ? `<p class="lsum"><b>${esc(sumTxt)} ₸</b> ${esc(t('payNet'))}</p><div class="lbar"><i style="width:${Math.max(8, Math.round((r.hi / top) * 100))}%"></i></div>` : `<p class="muted small">${esc(t('ladNone'))}</p>`;
     const ex = r.k === 1 ? (r.n ? `<p class="muted small">${esc(t('ladStartN', { n: r.n, mid: money(r1k(base)) }))}</p>` : '')
       : r.list.map((i) => `<a class="lex" target="_blank" rel="noopener" href="${esc(i.src)}">${esc(L(i.title))} — ${esc(i.company)} · ${esc(payText(i, true))}</a>`).join('');
     return `<li class="lr${r.k}"><div class="lhead"><b>${esc(t('ladStep')[r.k])}</b>${grow}</div>${sum}${ex}</li>`;

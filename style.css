@@ -73,9 +73,9 @@ p { margin: 0 0 12px; }
   min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--shadow);
   color: var(--ink); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
 }
-.demo { width: fit-content; max-width: calc(100% - 32px); margin: 12px auto 0; padding: 6px 12px; font-size: 13px; border-radius: 999px; background: var(--soft); color: var(--muted); text-align: center; }
+.demo { width: fit-content; max-width: calc(100% - 32px); margin: 12px auto 0; padding: 6px 12px; font-size: 13px; border-radius: 16px; background: var(--soft); color: var(--muted); text-align: center; }
 .net { margin: 0; padding: 6px 16px; font-size: 13px; background: var(--ink); color: var(--bg); text-align: center; }
-.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 .pill::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
 
 .tools { display: flex; gap: 8px; }
@@ -94,6 +94,7 @@ p { margin: 0 0 12px; }
 .stats div { background: var(--surface); border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); }
 .stats b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
 .stats span { font-size: 13px; color: var(--muted); }
+@media (max-width: 360px) { .stats div { padding: 12px 10px; } .stats span { font-size: 12px; } }
 .mapwrap .chips { margin: 0 0 10px; }
 .mapcard { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow2); background: var(--map); border: 1px solid var(--line); }
 .map { display: block; width: 100%; height: auto; aspect-ratio: 400 / 361; touch-action: manipulation; }
@@ -252,11 +253,11 @@ input:focus, select:focus { border-color: var(--accent); outline: none; }
 .crow { margin: 14px 0; }
 .clbl { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
 .crow.strong .clbl { color: var(--ink); font-weight: 800; }
-.cbar { position: relative; height: 32px; margin: 4px 0; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.cbar { position: relative; min-height: 32px; margin: 4px 0; border-radius: 999px; background: var(--soft); overflow: hidden; }
 .cbar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .4s; }
 .cbar i.h { background: var(--gold); }
 .cbar i.b { background: var(--bar2); }
-.cbar span { position: relative; padding: 0 12px; line-height: 32px; font-size: 14px; font-weight: 700; color: var(--barText); white-space: nowrap; }
+.cbar span { position: relative; display: block; padding: 7px 12px; line-height: 18px; font-size: 14px; font-weight: 700; color: var(--barText); }
 
 /* Ещё */
 .box { background: var(--surface); box-shadow: var(--shadow); border-radius: 24px; padding: 18px; margin: 14px 0; }
@@ -382,8 +383,13 @@ body.testing .toast { bottom: 200px; }
 .lad li.lr3 { margin-left: 0; }
 .lad li.lr2 { margin-left: 14px; }
 .lad li.lr1 { margin-left: 28px; }
-.lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lhead { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
 .lgrow { font-weight: 800; color: var(--ink); background: var(--gold); border-radius: 999px; padding: 2px 10px; font-size: 14px; white-space: nowrap; flex: none; }
 .lex { display: block; margin: 6px 0 0; font-size: 14px; color: var(--accentInk); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .is-dark .th { background: var(--cardBg); }
 .is-dark .lgrow { background: rgba(255,194,14,.42); }
+
+.lsum { margin: 6px 0 4px; font-size: 15px; } .lsum b { font-size: 17px; font-weight: 800; }
+.lbar { height: 8px; border-radius: 999px; background: rgba(0,0,0,.07); overflow: hidden; margin-bottom: 6px; }
+.lbar i { display: block; height: 100%; border-radius: 999px; background: var(--gold); }
+.is-dark .lbar { background: rgba(255,255,255,.1); }
