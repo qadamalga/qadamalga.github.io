@@ -1218,7 +1218,8 @@ function vTest() {
       </div>
     </section>`;
   }
-  const rows = S.tests.map((x) => testRow(x, false));
+  // Только общая статистика по всем проверкам, без результатов отдельных участников
+  const sus = S.tests.map((x) => x.sus).filter((v) => typeof v === 'number');
   const active = run && (run.phase === 'ready' || run.phase === 'run');
   const last = S.tests[S.tests.length - 1];
   return `<section class="wrap more test">
@@ -1226,12 +1227,11 @@ function vTest() {
     <p>${esc(t('tText'))}</p>
     <ol class="steps">${TASKS.map((k, i) => `<li><b>${i + 1}</b>${esc(t('tk')[k])}</li>`).join('')}</ol>
     <ul class="ticks">${t('tRules').map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-    ${last && last.sus != null && !active ? `<p class="note ok">${esc(t('tSaved', { id: last.id, sus: last.sus, grade: t(last.sus >= 68 ? 'susGood' : 'susLow') }))}</p>` : ''}
     <div class="btns">
       ${active ? `<button type="button" class="btn danger" id="tstop">${esc(t('tStop', { id: run.id }))}</button>` : `<button type="button" class="btn" id="tstart">${esc(t('tStart', { id: 'T' + (S.tests.length + 1) }))}</button>`}
       <a class="btn ghost dark" href="#report">${esc(t('tToReport'))}</a>
     </div>
-    ${rows.length ? `<h3>${esc(t('tDoneTitle', { n: rows.length }))}</h3><div class="scroll"><table class="rtab"><thead><tr>${testHead(false).map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${sus.length ? `<h3>${esc(t('tRepTitle'))}</h3><p>${esc(t('tRepSus', { sus: Math.round(sus.reduce((a, b) => a + b, 0) / sus.length), n: sus.length }))}</p><div class="scroll"><table class="rtab"><thead><tr>${[t('tThTask'), t('tThOk'), t('tThTime')].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${testSummary({ tests: S.tests }).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
   </section>`;
 }
 function bindTest() {
