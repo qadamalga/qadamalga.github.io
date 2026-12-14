@@ -148,9 +148,6 @@ def build(sets, out):
     doc.add_paragraph("Метрика проекта: число откликов, после которых работодатель пригласил на собеседование "
                       f"или стажировку. Сейчас: {s['invited']}.")
 
-    doc.add_heading("По устройствам", 1)
-    add_table(doc, ["Устройство", "Действий", "Сессий", "Откликов", "Приглашений"], s["per_device"])
-
     doc.add_heading("Действия по типам", 1)
     add_table(doc, ["Действие", "Количество"], s["by_action"].most_common())
 
@@ -175,15 +172,6 @@ def build(sets, out):
             avg = clock(round(sum(y["sec"] for y in ok) / len(ok))) if ok else "—"
             rows.append([name, f"{len(ok)} / {len(all_)}", avg])
         add_table(doc, ["Задача", "Справились", "Среднее время"], rows)
-        cell = lambda y: ("✓ " if y.get("ok") else "✗ ") + clock(int(y.get("sec", 0))) if y else "—"
-        add_table(doc, ["Участник", "Устройство"] + list(names.values()) + ["SUS"],
-                  [[x.get("id"), x.get("device")] + [cell(next((y for y in x["tasks"] if y.get("k") == k), None)) for k in names] + [x.get("sus", "—")] for x in s["tests"]])
-        for x in s["tests"]:
-            if x.get("note"):
-                doc.add_paragraph(f"{x.get('id')} ({x.get('device')}): «{x['note']}»")
-
-    doc.add_heading("Цифровой след", 1)
-    add_table(doc, ["Устройство", "Действие", "Подробно"], [[dev, act, text] for ts, dev, act, text in s["trail"]])
 
     doc.save(out)
     print(f"Готово: {out}. Действий: {s['events']}, устройств: {len(sets)}.")

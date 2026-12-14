@@ -980,8 +980,6 @@ function vReport() {
   const acts = Object.entries(st.byAction).sort((x, y) => y[1] - x[1]);
   const top = Object.entries(st.cards).sort((x, y) => y[1] - x[1]).slice(0, 5);
   const days = Object.entries(st.byDay).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, 7);
-  const trail = st.trail.slice(0, 30);
-  const multi = sets.length > 1;
   const row = (cells) => `<tr>${cells.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`;
   const tbl = (head, rows) => `<div class="scroll"><table class="rtab"><thead>${`<tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`}</thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
   return `<div class="box report" id="report">
@@ -1001,12 +999,10 @@ function vReport() {
     <h4>${esc(t('repByAction'))}</h4>${tbl([t('thAction'), t('thCount')], acts.map(([k, n]) => [t('act')[k] || k, n]))}
     ${top.length ? `<h4>${esc(t('repTop'))}</h4>${tbl([t('thTitle'), t('thCount')], top.map(([id, n]) => [oppTitle(id), n]))}` : ''}
     <h4>${esc(t('repByDay'))}</h4>${tbl([t('thDate'), t('thCount')], days.map(([d, n]) => [d.split('-').reverse().join('.'), n]))}
-    <h4>${esc(t('repTrail', { n: trail.length }))}</h4>${tbl([t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), trail.map((e) => [t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])))}
     ` : `<p class="muted">${esc(t('repEmpty'))}</p>`}
     ${st.tests.length ? `<h4>${esc(t('tRepTitle'))}</h4>
       <p>${esc(t('tRepSus', { sus: st.susAvg, n: st.tests.length }))}</p>
-      ${tbl([t('tThTask'), t('tThOk'), t('tThTime')], testSummary(st).map((r) => r))}
-      ${tbl(testHead(multi), st.tests.map((x) => testRow(x, multi)))}` : ''}
+      ${tbl([t('tThTask'), t('tThOk'), t('tThTime')], testSummary(st).map((r) => r))}` : ''}
     <div class="btns">
       <button type="button" class="btn" id="rword">${esc(t('repWord'))}</button>
       <button type="button" class="btn ghost dark" id="rjson">${esc(t('repJson'))}</button>
@@ -1016,7 +1012,7 @@ function vReport() {
     <p class="muted small">${esc(t('repPy'))}</p>
   </div>`;
 }
-// Содержимое отчёта Word: те же цифры, что на экране, плюс полный цифровой след
+// Содержимое отчёта Word: только общая статистика, без действий отдельных устройств и участников
 function reportBlocks() {
   const { sets, st } = reportData();
   const multi = sets.length > 1;
@@ -1031,8 +1027,6 @@ function reportBlocks() {
     { table: { head: [t('thStep'), t('thCount'), t('thShare')], widths: [0.5, 0.25, 0.25], rows: [
       ['fOpened', st.opened], ['fHh', st.toHh], ['fApplied', st.applied], ['fInvited', st.invited], ['fDone', st.done], ['fOffer', st.offers]].map(([k, n]) => [t(k), String(n), st.opened ? Math.round(n * 100 / st.opened) + '%' : '—']) } },
     { p: t('metricText') },
-    ...(multi ? [{ h2: t('repDevices') }, { table: { head: [t('thDevice'), t('repEvents'), t('repSessions'), t('fApplied'), t('fInvited')], widths: [0.28, 0.18, 0.18, 0.18, 0.18],
-      rows: st.perDevice.map((d) => [d.device === S.did ? d.device + ' (' + t('repThis') + ')' : d.device, String(d.events), String(d.sessions), String(d.applied), String(d.invited)]) } }] : []),
     { h2: t('repByAction') },
     { table: { head: [t('thAction'), t('thCount')], widths: [0.7, 0.3], rows: Object.entries(st.byAction).sort((x, y) => y[1] - x[1]).map(([k, n]) => [t('act')[k] || k, String(n)]) } },
     { h2: t('repTop') },
@@ -1040,12 +1034,7 @@ function reportBlocks() {
     { h2: t('repByDay') },
     { table: { head: [t('thDate'), t('thCount')], widths: [0.5, 0.5], rows: Object.entries(st.byDay).sort().map(([d, n]) => [d.split('-').reverse().join('.'), String(n)]) } },
     ...(st.tests.length ? [{ h2: t('tRepTitle') }, { p: t('tRepSus', { sus: st.susAvg, n: st.tests.length }) },
-      { table: { head: [t('tThTask'), t('tThOk'), t('tThTime')], widths: [0.5, 0.25, 0.25], rows: testSummary(st) } },
-      { table: { head: testHead(multi), widths: multi ? [0.14, 0.14, 0.18, 0.18, 0.18, 0.18] : [0.16, 0.21, 0.21, 0.21, 0.21], rows: st.tests.map((x) => testRow(x, multi)) } },
-      ...st.tests.filter((x) => x.note).map((x) => ({ muted: x.id + ': «' + x.note + '»' }))] : []),
-    { h2: t('repTrail', { n: st.trail.length }) },
-    { table: { head: [t('thAction'), t('thDetail')].concat(multi ? [t('thDevice')] : []), widths: multi ? [0.28, 0.54, 0.18] : [0.3, 0.7],
-      rows: st.trail.map((e) => [t('act')[e.a] || e.a, describe(e)].concat(multi ? [e.device === S.did ? t('repThis') : e.device] : [])) } },
+      { table: { head: [t('tThTask'), t('tThOk'), t('tThTime')], widths: [0.5, 0.25, 0.25], rows: testSummary(st) } }] : []),
     { muted: t('privText') }
   ];
   return blocks.filter((b) => !b.table || b.table.rows.length);
