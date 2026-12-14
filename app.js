@@ -552,6 +552,7 @@ function vOpp(id) {
     ${o.src && !prev ? `<div class="note hhconf" id="hhconf"${hhAsked === o.id ? '' : ' hidden'}><p>${esc(t('hhAsk', { site: srcSite(o) }))}</p>
       <div class="btns"><button type="button" class="btn" id="hhyes">${esc(t('hhYes'))}</button><button type="button" class="btn ghost dark" id="hhno">${esc(t('hhNo'))}</button></div></div>` : ''}
     ${o.src ? `<p class="small hhalt">${esc(t(isHh(o) ? 'hhAlt' : 'srcAlt'))} <button type="button" class="link" id="toapply">${esc(t('hhAltWa'))}</button></p>` : ''}
+    ${CONFIG.aiUrl ? `<button type="button" class="btn ghost dark ai-prep" id="aiprep"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>${esc(t('aiPrep'))}</button>` : ''}
     ${o.company && o.src ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
 
     <div class="apply" id="apply">
@@ -1300,7 +1301,7 @@ function render() {
   if (r.name === 'map') bindMap();
   if (r.name === 'quiz') bindQuiz();
   if (r.name === 'list') bindList();
-  if (r.name === 'opp') bindOpp(r.id);
+  if (r.name === 'opp') { bindOpp(r.id); bindAiPrep(r.id); }
   if (r.name === 'apps') bindApps();
   if (r.name === 'path') bindPath();
   if (r.name === 'more') bindMore();
@@ -1348,6 +1349,100 @@ if (window.matchMedia) {
   if (mq.addEventListener) mq.addEventListener('change', applyTheme);
 }
 
+/* ---------- ИИ-помощник (чат) ----------
+   Вопрос уходит в Cloudflare Worker (CONFIG.aiUrl), он отвечает по вакансиям сайта.
+   Переписка живёт только в памяти страницы и пропадает при закрытии. В журнал пишем только факт вопроса, без текста. */
+const ai = { open: false, busy: false, msgs: [] };
+function aiFormat(text) {
+  let h = esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  return h.replace(/\[([a-z]\d{2})\]/g, (m, id) => {
+    const o = OPPS.find((x) => x.id === id);
+    return o ? `<a class="ai-opp" href="#opp-${id}">${esc(L(o.title))}</a>` : '';
+  });
+}
+function aiDraw() {
+  const box = $('#aiLog');
+  if (!box) return;
+  const hello = `<p class="ai-m bot">${esc(t('aiHello'))}</p>`;
+  const chips = ai.msgs.length ? '' : `<div class="chips ai-chips">${t('aiChips').map((c, i) => `<button type="button" class="chip" data-aq="${i}">${esc(c)}</button>`).join('')}</div>`;
+  box.innerHTML = hello + chips + ai.msgs.map((m) => `<p class="ai-m ${m.who}${m.err ? ' err' : ''}">${m.who === 'bot' && !m.err ? aiFormat(m.text) : esc(m.text)}</p>`).join('') +
+    (ai.busy ? `<p class="ai-m bot wait">${esc(t('aiWait'))}</p>` : '');
+  box.scrollTop = box.scrollHeight;
+  $('#aiSend').disabled = ai.busy;
+}
+function aiTexts() {
+  const f = $('#aiFab');
+  if (!f) return;
+  f.querySelector('span').textContent = t('aiFab');
+  f.setAttribute('aria-label', t('aiFab'));
+  $('#aiHead').textContent = t('aiTitle');
+  $('#aiX').setAttribute('aria-label', t('aiClose'));
+  $('#aiQ').placeholder = t('aiPh');
+  $('#aiSend').setAttribute('aria-label', t('aiSend'));
+  $('#aiNote').textContent = t('aiNote');
+  aiDraw();
+}
+function aiToggle(open) {
+  ai.open = open;
+  $('#aiBox').hidden = !open;
+  $('#aiFab').hidden = open;
+  document.body.classList.toggle('ai-on', open);
+  if (open) { aiDraw(); logEv('ai_open'); setTimeout(() => $('#aiQ').focus(), 50); }
+}
+async function aiAsk(q, vid) {
+  q = String(q || '').trim().slice(0, 300);
+  if (!q || ai.busy) return;
+  if (!ai.open) aiToggle(true);
+  ai.msgs.push({ who: 'me', text: q });
+  if (navigator.onLine === false) { ai.msgs.push({ who: 'bot', err: true, text: t('aiOff') }); aiDraw(); return; }
+  ai.busy = true;
+  aiDraw();
+  logEv('ai_ask', vid ? 'prep:' + vid : 'chat');
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = setTimeout(() => ctl && ctl.abort(), 30000);
+  try {
+    const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, lang: S.lang, id: vid || '' }), signal: ctl ? ctl.signal : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.answer) { ai.msgs.push({ who: 'bot', text: d.answer }); logEv('ai_ok', (d.ids || []).join(',')); }
+    else { ai.msgs.push({ who: 'bot', err: true, text: t(r.status === 429 ? 'aiBusy' : 'aiErr') }); logEv('ai_fail', r.status); }
+  } catch (e) {
+    ai.msgs.push({ who: 'bot', err: true, text: t(navigator.onLine === false ? 'aiOff' : 'aiErr') });
+    logEv('ai_fail', 'net');
+  }
+  clearTimeout(timer);
+  ai.busy = false;
+  aiDraw();
+}
+function aiInit() {
+  if (!CONFIG.aiUrl) return;
+  const fab = document.createElement('button');
+  fab.id = 'aiFab'; fab.type = 'button'; fab.className = 'ai-fab';
+  fab.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01"/></svg><span></span>';
+  const box = document.createElement('section');
+  box.id = 'aiBox'; box.className = 'ai-box'; box.hidden = true;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'aiHead');
+  box.innerHTML = `<header class="ai-top"><b id="aiHead"></b><button type="button" class="ai-x" id="aiX">✕</button></header>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <p class="ai-note" id="aiNote"></p>
+    <form class="ai-form" id="aiForm"><input id="aiQ" maxlength="300" autocomplete="off" enterkeyhint="send"><button class="btn" id="aiSend" type="submit"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></form>`;
+  document.body.append(fab, box);
+  fab.addEventListener('click', () => aiToggle(true));
+  $('#aiX').addEventListener('click', () => aiToggle(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ai.open) aiToggle(false); });
+  $('#aiForm').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#aiQ').value; $('#aiQ').value = ''; aiAsk(q); });
+  $('#aiLog').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-aq]');
+    if (c) aiAsk(t('aiChips')[+c.dataset.aq]);
+    const a = e.target.closest('.ai-opp');
+    if (a) { logEv('ai_link', a.getAttribute('href').slice(5)); if (window.innerWidth < 720) aiToggle(false); }
+  });
+  aiTexts();
+}
+function bindAiPrep(id) {
+  const b = $('#aiprep');
+  if (b) b.addEventListener('click', () => { ai.msgs = ai.msgs.slice(-10); aiAsk(t('aiPrepQ'), id); });
+}
+
 /* ---------- 5. Запуск ---------- */
 $('#lang').addEventListener('click', () => {
   S.lang = S.lang === 'ru' ? 'kk' : 'ru';
@@ -1355,6 +1450,7 @@ $('#lang').addEventListener('click', () => {
   save();
   staticTexts();
   applyTheme();
+  aiTexts();
   render();
 });
 window.addEventListener('hashchange', () => {
@@ -1370,6 +1466,7 @@ applyTheme();
 updateBadge();
 setNet();
 drawTestBar();
+aiInit();
 render();
 
 /* Свежие вакансии: на GitHub Pages файл vacancies.json раз в день обновляет tools/hh_update.py
