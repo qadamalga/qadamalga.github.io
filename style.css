@@ -79,6 +79,10 @@ p { margin: 0 0 12px; }
 .pill::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
 
 .tools { display: flex; gap: 8px; }
+a.lang { text-decoration: none; color: var(--ink); }
+.hsteps { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px; }
+.hsteps li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.hsteps p { margin: 4px 0 0; }
 .lang.icon { width: 40px; padding: 0; display: grid; place-items: center; }
 .lang svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lang .sun { display: none; }
@@ -437,3 +441,9 @@ body.testing .ai-fab { bottom: 236px; }
 .check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
 .tagtest { display: inline-block; margin: 4px 0 2px; padding: 2px 10px; border-radius: 10px; background: var(--pctBg); color: var(--pctInk); font-size: 12.5px; font-weight: 600; }
 .quiz #qtext { width: 100%; margin-top: 8px; }
+/* Узкий экран: в шапке четыре элемента (логотип, инструкция, тема, язык) */
+@media (max-width: 360px) {
+  .tools { gap: 6px; }
+  .lang { padding: 0 10px; font-size: 14px; }
+  .lang.icon { width: 36px; min-height: 36px; }
+}

@@ -51,7 +51,8 @@ const DIRS = {
   finance:   { ru: 'Финансы и банки',          kk: 'Қаржы және банктер' },
   logistics: { ru: 'Логистика и транспорт',    kk: 'Логистика және көлік' },
   food:      { ru: 'Пищевое производство',     kk: 'Тамақ өндірісі' },
-  office:    { ru: 'Продажи, сервис, офис',    kk: 'Сауда, сервис, кеңсе' }
+  office:    { ru: 'Продажи, сервис, офис',    kk: 'Сауда, сервис, кеңсе' },
+  med:       { ru: 'Медицина и аптеки',        kk: 'Медицина және дәріханалар' }
 };
 
 /* Группы для цвета на карте */
@@ -111,7 +112,7 @@ const OPPS = [
     title: { ru: "Грузчик на пищевом производстве", kk: "Тамақ өндірісіндегі жүкші" }, addr: "ул. Бытовая, 20А", src: "https://karaganda.hh.kz/vacancy/140281515" },
   { id: 'h12', pub: '08.12.2026', type: 'job', tags: ['logistics'], dist: 'maik', exp: 'none', sched: ['full'], perks: [], pay: 0, payTo: 0, per: 'month', net: null, phone: '', company: "Star Brands Asia",
     title: { ru: "Комплектовщик на складе", kk: "Қоймадағы жинақтаушы" }, addr: "ул. Бытовая, 15", src: "https://karaganda.hh.kz/vacancy/140246963" },
-  { id: 'h13', pub: '07.12.2026', type: 'job', tags: ['logistics'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 257000, payTo: 0, per: 'month', net: false, phone: '', company: "Многопрофильная больница № 2",
+  { id: 'h13', pub: '07.12.2026', type: 'job', tags: ['logistics', 'med'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 257000, payTo: 0, per: 'month', net: false, phone: '', company: "Многопрофильная больница № 2",
     title: { ru: "Рабочий аптечного склада", kk: "Дәріхана қоймасының жұмысшысы" }, addr: "ул. Крылова, 23", src: "https://karaganda.hh.kz/vacancy/140202991" },
   { id: 'h14', pub: '10.12.2026', type: 'job', tags: ['finance'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 200000, payTo: 0, per: 'month', net: false, phone: '', company: "Kaspi.kz",
     title: { ru: "Менеджер по сбору платежей", kk: "Төлемдерді жинау менеджері" }, addr: "Караганда (можно удалённо)", src: "https://karaganda.hh.kz/vacancy/140356818" },
@@ -175,6 +176,15 @@ const OPPS = [
     title: { ru: "Начинающий менеджер по продажам / стажёр", kk: "Сатудың бастаушы менеджері / тағылымдамашы" }, addr: "ул. Саттара Ерубаева, 68А", src: "https://karaganda.hh.kz/vacancy/137105222" },
   { id: 'h32', pub: '13.12.2026', type: 'intern', tags: ['office'], dist: 'center', exp: 'none', sched: ['full'], perks: ['training', 'noexp'], pay: 300000, payTo: 1000000, per: 'month', net: true, phone: '', company: "ЦАН",
     title: { ru: "Агент по недвижимости (стажёр), обучение с нуля", kk: "Жылжымайтын мүлік агенті (тағылымдамашы), нөлден оқыту" }, addr: "ул. Саттара Ерубаева, 68А", src: "https://karaganda.hh.kz/vacancy/137295760" },
+  // Медицина: реальные вакансии hh.kz, проверены 14.12.2026
+  { id: 'm01', pub: '20.11.2026', type: 'job', tags: ['med'], dist: 'center', exp: 'none', sched: ['full'], perks: ['noexp'], pay: 180000, payTo: 300000, per: 'month', net: true, phone: '', company: "GalaКлиника",
+    title: { ru: "Санитарка / санитар-уборщик в клинике", kk: "Клиникадағы санитар-тазалаушы" }, addr: "ул. Ержанова, 41/1", src: "https://karaganda.hh.kz/vacancy/139685364" },
+  { id: 'm02', pub: '07.12.2026', type: 'job', tags: ['med'], dist: 'center', exp: 'none', sched: ['part'], perks: ['noexp'], pay: 120000, payTo: 0, per: 'month', net: true, phone: '', company: "Olymp Medical Group",
+    title: { ru: "Санитарка / санитар (4 часа в день)", kk: "Санитар (күніне 4 сағат)" }, addr: "ул. Касыма Аманжолова, 76/3", src: "https://karaganda.hh.kz/vacancy/140191204" },
+  { id: 'm03', pub: '10.12.2026', type: 'job', tags: ['med'], dist: 'center', exp: 'some', sched: ['full'], perks: [], pay: 170000, payTo: 0, per: 'month', net: false, phone: '', company: "Стоматология «Дантист»",
+    title: { ru: "Медсестра / медбрат стерилизационного отделения (ЦСО)", kk: "Стерилизация бөлімінің мейіргері (ОСБ)" }, addr: "ул. Костенко, 10", src: "https://karaganda.hh.kz/vacancy/140332649" },
+  { id: 'm04', pub: '14.12.2026', type: 'job', tags: ['med'], dist: 'center', exp: 'some', sched: ['full'], perks: [], pay: 250000, payTo: 270000, per: 'month', net: false, phone: '', company: "Областной центр крови",
+    title: { ru: "Медицинская сестра / медицинский брат", kk: "Медбике / медбрат" }, addr: "пр. Шахтёров, 81", src: "https://karaganda.hh.kz/vacancy/140450128" },
 ];
 // Название организации = название компании
 OPPS.forEach((o) => { if (!o.org) o.org = { ru: o.company, kk: o.company }; });

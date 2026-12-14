@@ -1294,12 +1294,24 @@ function vAbout() {
   </section>`;
 }
 
+/* Инструкция для пользователя: кнопка «?» в шапке рядом с языком и темой */
+function vHelp() {
+  const steps = t('hlSteps').map((x, i) => `<li><b>${i + 1}. ${esc(x[0])}</b><p>${esc(x[1])}</p></li>`).join('');
+  return `<section class="wrap more help">
+    <h2>${esc(t('hlTitle'))}</h2>
+    <p class="muted">${esc(t('hlIntro'))}</p>
+    <ol class="hsteps">${steps}</ol>
+    <div class="btns"><a class="btn" href="#quiz">${esc(t('hlGo'))}</a><a class="btn ghost dark" href="#about">${esc(t('abTitle'))}</a></div>
+  </section>`;
+}
+
 /* ---------- Роутер ---------- */
 function staticTexts() {
   document.documentElement.lang = S.lang === 'kk' ? 'kk' : 'ru';
   document.title = t('brand') + ' · ' + town();
   $('#brand').textContent = t('brand');
   $('#lang').textContent = t('langName');
+  $('#help').setAttribute('aria-label', t('hlBtn')); $('#help').title = t('hlBtn');
   $('#demo').textContent = t('testData', { date: CONFIG.dataDate });
   $('#net').textContent = t('offline');
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
@@ -1314,7 +1326,7 @@ function route() {
   const h = location.hash.replace('#', '') || 'map';
   if (h.startsWith('opp-')) return { name: 'opp', id: h.slice(4) };
   if (h === 'report') return { name: 'more' };
-  return { name: ['map', 'quiz', 'list', 'apps', 'path', 'more', 'test', 'about'].includes(h) ? h : 'map' };
+  return { name: ['map', 'quiz', 'list', 'apps', 'path', 'more', 'test', 'about', 'help'].includes(h) ? h : 'map' };
 }
 let lastRoute = '';
 let backTo = '#map';      // последний экран, не карточка вакансии
@@ -1326,7 +1338,7 @@ function render() {
   $('#toast').classList.remove('show');
   let html;
   if (r.name === 'opp') html = vOpp(r.id);
-  else html = { map: vMap, quiz: vQuiz, list: vList, apps: vApps, path: vPath, more: vMore, test: vTest, about: vAbout }[r.name]();
+  else html = { map: vMap, quiz: vQuiz, list: vList, apps: vApps, path: vPath, more: vMore, test: vTest, about: vAbout, help: vHelp }[r.name]();
   if (html === null) { location.hash = 'map'; return; }
   view.innerHTML = html;
   $('#demo').hidden = r.name === 'map';
@@ -1338,6 +1350,7 @@ function render() {
   if (r.name === 'path') bindPath();
   if (r.name === 'more') bindMore();
   if (r.name === 'test') bindTest();
+  if (r.name === 'help') logEv('help', '');
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === r.name || (r.name === 'opp' && a.dataset.r === 'map') || ((r.name === 'test' || r.name === 'about') && a.dataset.r === 'more')));
   const key = location.hash;
   if (key !== lastRoute) {
