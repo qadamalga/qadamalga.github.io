@@ -608,7 +608,7 @@ function vOpp(id) {
       </div>
       <p class="muted small" id="demoNote">${esc(t('applyDemo'))}</p>
     </div>
-    <p><a class="link small" id="flag" href="#" target="_blank" rel="noopener">${esc(t('report'))}</a></p>
+    ${CONFIG.adminPhone ? `<p><a class="link small" id="flag" href="#" target="_blank" rel="noopener">${esc(t('report'))}</a></p>` : ''}
   </section>`;
 }
 function message(o) {
@@ -662,7 +662,7 @@ function bindOpp(id) {
   const ta = $('#toapply');
   if (ta) ta.addEventListener('click', () => { $('#apply').scrollIntoView({ behavior: 'smooth' }); $('#hrphone').focus({ preventScroll: true }); });
   $('#onmap').addEventListener('click', () => { mapDist = o.dist; mapSel = o.id; mapGroup = 'all'; });
-  $('#flag').href = waLink(CONFIG.adminPhone, t('reportMsg', { title: L(o.title), org: L(o.org), id: o.id }));
+  if ($('#flag')) $('#flag').href = waLink(CONFIG.adminPhone, t('reportMsg', { title: L(o.title), org: L(o.org), id: o.id }));
   $('#fname').addEventListener('input', (e) => { form.name = e.target.value; update(); });
   $('#when').addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
@@ -867,7 +867,7 @@ function vMore() {
       <button type="button" class="btn ghost dark" id="mcopy">${esc(t('metricCopy'))}</button>
     </div>
 
-    <form class="box" id="org">
+    ${CONFIG.adminPhone ? `<form class="box" id="org">
       <h3>${esc(t('orgTitle'))}</h3>
       <p>${esc(t('orgText'))}</p>
       <label for="o-name">${esc(t('orgName'))}</label><input id="o-name" required maxlength="80">
@@ -875,7 +875,7 @@ function vMore() {
       <label for="o-type">${esc(t('orgType'))}</label><select id="o-type">${typeOpts}</select>
       <label for="o-contact">${esc(t('orgContact'))}</label><input id="o-contact" required maxlength="40" inputmode="tel">
       <button class="btn" type="submit">${esc(t('orgSend'))}</button>
-    </form>
+    </form>` : ''}
 
     <div class="box">
       <h3>${esc(t('privTitle'))}</h3>
@@ -894,7 +894,7 @@ function bindMore() {
     copy(t('metricReport', { date: today(), s: m.s, c: m.c, d: m.d, l: m.l, types: m.types }));
   });
   $('#retake2').addEventListener('click', () => startQuiz());
-  $('#org').addEventListener('submit', (e) => {
+  if ($('#org')) $('#org').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (id) => $(id).value.trim();
     const text = t('orgMsg', { org: v('#o-name'), what: v('#o-what'), type: L(TYPES[v('#o-type')]), contact: v('#o-contact') });
