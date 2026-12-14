@@ -128,7 +128,7 @@ function calcStats(datasets) {
       s.byDay[day] = (s.byDay[day] || 0) + 1;
       if (e.a === 'card') { s.cards[e.d] = (s.cards[e.d] || 0) + 1; openedHere.add(e.d); }
       if (e.a === 'open_hh' || e.a === 'open_src') s.toHh++;
-      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src') s.applied++;
+      if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo') s.applied++;
       s.trail.push(Object.assign({ device: ds.device }, e));
     });
     s.opened += openedHere.size;

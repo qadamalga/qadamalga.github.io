@@ -538,7 +538,15 @@ function bindList() {
 }
 
 /* Карточка возможности и запись */
-const hrPhone = (o) => o.phone || CONFIG.testPhone || '';
+// Демо-номер: +7 700 000 XX XX, постоянный для вакансии (по её коду). Не настоящий: отправка на него отключена.
+function fakePhone(o) {
+  if (!CONFIG.fakePhones) return '';
+  let h = 0;
+  for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) % 10000;
+  return '7700000' + String(h).padStart(4, '0');
+}
+const fmtPhone = (d) => `+${d[0]} ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`;
+const hrPhone = (o) => o.phone || fakePhone(o);
 const isHh = (o) => (o.src || '').includes('hh.kz');
 // Название сайта-источника для подписей: hh.kz, zarplata.kz, knopka.kz
 const srcSite = (o) => { try { return new URL(o.src).hostname.replace(/^www\./, '').replace(/^karaganda\./, ''); } catch (e) { return ''; } };
@@ -584,7 +592,7 @@ function vOpp(id) {
       ${prev ? `<p class="note ok">${esc(t('applyAgain', { code: prev.code }))} <a href="#apps" class="link">${esc(t('goApps'))}</a></p>` : ''}
       <div class="hr">
         <span class="lbl">${esc(t('hrTitle'))}</span>
-        ${o.phone ? `<a class="hrnum" href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>` : CONFIG.testPhone ? `<a class="hrnum" href="tel:+${esc(CONFIG.testPhone)}">+${esc(CONFIG.testPhone)}</a><span class="tagtest">${esc(t('phoneTest'))}</span><span class="hrnone">${esc(t('phoneTestNote'))}</span>` : `<span class="hrnone">${esc(t('hrNone'))}</span>`}
+        ${o.phone ? `<a class="hrnum" href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>` : fakePhone(o) ? `<span class="hrnum">${esc(fmtPhone(fakePhone(o)))}</span><span class="tagtest">${esc(t('phoneTest'))}</span><span class="hrnone">${esc(t('phoneTestNote'))}</span>` : `<span class="hrnone">${esc(t('hrNone'))}</span>`}
         <label for="hrphone">${esc(t('hrInput'))}</label>
         <input id="hrphone" type="tel" inputmode="tel" maxlength="18" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}">
       </div>
@@ -664,7 +672,11 @@ function bindOpp(id) {
     update();
   });
   $('#hrphone').addEventListener('input', (e) => { form.phone = e.target.value; update(); });
-  $('#wa').addEventListener('click', () => record(o, 'apply_wa'));
+  $('#wa').addEventListener('click', (e) => {
+    // На демо-номер ничего не отправляем: засчитываем отклик и говорим, что это демо
+    if (fakePhone(o) && phoneDigits() === fakePhone(o)) { e.preventDefault(); record(o, 'apply_demo'); setTimeout(() => toast(t('applyDemoSent')), 450); return; }
+    record(o, 'apply_wa');
+  });
   $('#copy').addEventListener('click', () => {
     copy(message(o));
     record(o, 'apply_copy');
@@ -931,7 +943,7 @@ function describe(e) {
   const d = e.d || '';
   if (e.a === 'view') return t('views')[d] || d;
   if (e.a === 'card' || e.a === 'point') return oppTitle(d);
-  if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src') { const [id, code] = d.split(' '); return oppTitle(id) + (code ? ' · ' + code : ''); }
+  if (e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo') { const [id, code] = d.split(' '); return oppTitle(id) + (code ? ' · ' + code : ''); }
   if (e.a === 'open_hh' || e.a === 'open_src') return oppTitle(d);
   if (e.a === 'test') return describeTest(d);
   if (e.a === 'district') return DISTRICTS[d] ? L(DISTRICTS[d]) : d;
@@ -1093,7 +1105,7 @@ function bindReport() {
 const TASKS = ['find', 'apply', 'status'];
 const TASK_DONE = {
   find: (e, run) => e.a === 'card' && run.quizDone,
-  apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src',
+  apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo',
   status: (e) => e.a === 'status' && /:(confirmed|done)$/.test(e.d)
 };
 let tick = null;
