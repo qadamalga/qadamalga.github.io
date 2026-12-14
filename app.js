@@ -1106,7 +1106,7 @@ const TASKS = ['find', 'apply', 'status'];
 const TASK_DONE = {
   find: (e, run) => e.a === 'card' && run.quizDone,
   apply: (e) => e.a === 'apply_wa' || e.a === 'apply_copy' || e.a === 'apply_hh' || e.a === 'apply_src' || e.a === 'apply_demo',
-  status: (e) => e.a === 'status' && /:(confirmed|done)$/.test(e.d)
+  status: (e) => e.a === 'status' && /:(confirmed|done|declined)$/.test(e.d) // любой ответ работодателя, и «нет ответа» тоже
 };
 let tick = null;
 function testHook(e) {
@@ -1166,7 +1166,7 @@ $('#testbar').addEventListener('click', (e) => {
 // убираются на время проверки и возвращаются после неё (тестовые отклики не попадают в метрику)
 function cleanSlate() {
   qi = 0;
-  draft = { dirs: [], goal: null, exp: null, sched: null };
+  draft = JSON.parse(JSON.stringify(PROFILE0)); // все 10 вопросов, включая навыки, качества и языки
   mapGroup = 'all'; mapDist = null; mapSel = null;
   filter = 'all'; query = ''; pathDir = null;
   form = { name: '', when: 'any', phone: '', code: '', opp: '' };

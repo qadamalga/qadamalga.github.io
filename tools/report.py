@@ -1,5 +1,5 @@
 """
-Отчёт Qadam в Word из JSON-файлов, скачанных с телефонов.
+Отчёт Qadamalga в Word из JSON-файлов, скачанных с телефонов.
 
 Как запустить:
     pip install python-docx
@@ -131,7 +131,7 @@ def build(sets, out):
     style = doc.styles["Normal"]
     style.font.name = "Arial"
     style.font.size = Pt(10.5)
-    h = doc.add_heading("Отчёт Qadam — карта первой работы Караганды", 0)
+    h = doc.add_heading("Отчёт Qadamalga — карта первой работы Караганды", 0)
     h.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p = doc.add_paragraph(f"Сформирован {datetime.now():%d.%m.%Y %H:%M}. Устройств: {len(sets)}. Данные без имён и номеров телефонов.")
     p.runs[0].font.color.rgb = RGBColor(0x5B, 0x66, 0x78)
