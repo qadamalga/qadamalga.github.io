@@ -13,6 +13,9 @@ const CONFIG = {
   adminPhone: '77003335023',
   // Адрес ИИ-помощника (Cloudflare Worker, папка ai/ в проекте). Пусто: кнопка чата скрыта.
   aiUrl: 'https://qadam-ai.mirasiztoleu.workers.dev/',
+  // Тестовый номер для связи в вакансиях, где номера HR ещё нет: заявки придут команде Qadam, а не работодателю.
+  // Настоящий номер HR вписывается в поле phone вакансии только с согласия компании. Пусто: тестовый номер не показывается.
+  testPhone: '77003335023',
   dataDate: '14.12.2026',
   // Вычеты из зарплаты работника по Налоговому кодексу РК 2026 и проезд.
   // ОПВ 10%, ВОСМС 2% (с дохода не выше 20 МЗП), ИПН 10% после вычета 30 МРП в месяц
@@ -166,6 +169,11 @@ const OPPS = [
     title: { ru: "Кондитер", kk: "Кондитер" }, addr: "мкр Степной-3, 3Б", src: "https://knopka.kz/rabota-konditer--2027568.html" },
   { id: 'k07', pub: '12.12.2026', type: 'job', tags: ['mining', 'industry'], dist: 'old', exp: 'some', sched: ['full'], perks: [], pay: 380000, payTo: 380000, per: 'month', net: null, phone: '', company: "ТОО «Tas Komir Trade»",
     title: { ru: "Машинист технологических установок", kk: "Технологиялық қондырғылар машинисі" }, addr: "ул. Красина, 7", src: "https://knopka.kz/vakansija-mashinist-tehnologicheskih-ustanovok--2027230.html" },
+  // ---- стажировки без опыта для студентов и выпускников (karaganda.hh.kz, проверены 14.12.2026)
+  { id: 'h31', pub: '13.12.2026', type: 'intern', tags: ['office'], dist: 'center', exp: 'none', sched: ['full'], perks: ['training', 'noexp'], pay: 300000, payTo: 1000000, per: 'month', net: true, phone: '', company: "ЦАН",
+    title: { ru: "Начинающий менеджер по продажам / стажёр", kk: "Сатудың бастаушы менеджері / тағылымдамашы" }, addr: "ул. Саттара Ерубаева, 68А", src: "https://karaganda.hh.kz/vacancy/137105222" },
+  { id: 'h32', pub: '13.12.2026', type: 'intern', tags: ['office'], dist: 'center', exp: 'none', sched: ['full'], perks: ['training', 'noexp'], pay: 300000, payTo: 1000000, per: 'month', net: true, phone: '', company: "ЦАН",
+    title: { ru: "Агент по недвижимости (стажёр), обучение с нуля", kk: "Жылжымайтын мүлік агенті (тағылымдамашы), нөлден оқыту" }, addr: "ул. Саттара Ерубаева, 68А", src: "https://karaganda.hh.kz/vacancy/137295760" },
 ];
 // Название организации = название компании
 OPPS.forEach((o) => { if (!o.org) o.org = { ru: o.company, kk: o.company }; });

@@ -393,47 +393,61 @@ function bindMap() {
 
 /* Тест */
 const QUIZ = [
-  { k: 'dirs', q: 'q1', multi: true, vals: Object.keys(DIRS) },
+  { k: 'dirs', q: 'q1', multi: 3, vals: Object.keys(DIRS) },
   { k: 'goal', q: 'q2', a: 'a2', vals: ['job', 'intern', 'part'] },
   { k: 'exp', q: 'q3', a: 'a3', vals: ['none', 'some'] },
-  { k: 'sched', q: 'q4', a: 'a4', vals: ['full', 'shift', 'part'] }
+  { k: 'sched', q: 'q4', a: 'a4', vals: ['full', 'shift', 'part'] },
+  // Дальше вопросы для мини-резюме: их можно пропустить, на подбор они не влияют
+  { k: 'edu', q: 'q5', a: 'a5', vals: ['school', 'college', 'uni', 'course'], cv: true },
+  { k: 'spec', q: 'q6', text: 60, ph: 'q6ph', cv: true },
+  { k: 'skills', q: 'q7', a: 'a7', multi: 4, vals: ['pc', 'office', 'people', 'tech', 'hands', 'sell', 'drive', 'care'], cv: true },
+  { k: 'traits', q: 'q8', a: 'a8', multi: 3, vals: ['fast', 'resp', 'team', 'punct', 'calm', 'init'], cv: true },
+  { k: 'langs', q: 'q9', a: 'a9', multi: 3, vals: ['kk', 'ru', 'en'], cv: true },
+  { k: 'extra', q: 'q10', text: 120, ph: 'q10ph', cv: true }
 ];
+const PROFILE0 = { dirs: [], goal: null, exp: null, sched: null, edu: null, spec: '', skills: [], traits: [], langs: [], extra: '' };
 let qi = 0;
 let draft = null;
 function startQuiz() {
   qi = 0;
-  draft = S.profile ? JSON.parse(JSON.stringify(S.profile)) : { dirs: [], goal: null, exp: null, sched: null };
+  draft = Object.assign(JSON.parse(JSON.stringify(PROFILE0)), S.profile ? JSON.parse(JSON.stringify(S.profile)) : {});
 }
 function vQuiz() {
   if (!draft) startQuiz();
   const q = QUIZ[qi];
-  const label = (v) => (q.multi ? L(DIRS[v]) : t(q.a)[v]);
-  const on = (v) => (q.multi ? draft.dirs.includes(v) : draft[q.k] === v);
-  const opts = q.vals.map((v) => `<button type="button" class="opt${on(v) ? ' on' : ''}" data-v="${esc(v)}" aria-pressed="${on(v)}">${esc(label(v))}</button>`).join('');
-  const canNext = q.multi ? draft.dirs.length > 0 : draft[q.k] !== null;
+  const label = (v) => (q.k === 'dirs' ? L(DIRS[v]) : t(q.a)[v]);
+  const on = (v) => (q.multi ? (draft[q.k] || []).includes(v) : draft[q.k] === v);
+  const opts = q.text
+    ? `<input id="qtext" maxlength="${q.text}" autocomplete="off" placeholder="${esc(t(q.ph))}" value="${esc(draft[q.k] || '')}"><p class="muted small">${esc(t('q6note'))}</p>`
+    : `<div class="opts${q.multi ? ' grid2' : ''}" id="opts">${q.vals.map((v) => `<button type="button" class="opt${on(v) ? ' on' : ''}" data-v="${esc(v)}" aria-pressed="${on(v)}">${esc(label(v))}</button>`).join('')}</div>`;
+  const filled = q.text ? true : q.multi ? draft[q.k].length > 0 : draft[q.k] !== null;
+  const canNext = q.cv || filled;
   const last = qi === QUIZ.length - 1;
   return `<section class="wrap quiz">
     <div class="bar"><i style="width:${((qi + 1) / QUIZ.length) * 100}%"></i></div>
-    <p class="muted">${esc(t('qStep', { i: qi + 1, n: QUIZ.length }))}</p>
+    <p class="muted">${esc(t('qStep', { i: qi + 1, n: QUIZ.length }))}${q.cv ? ' · ' + esc(t('qCv')) : ''}</p>
     <h2>${esc(t(q.q))}</h2>
-    <div class="opts${q.multi ? ' grid2' : ''}" id="opts">${opts}</div>
+    ${opts}
     <div class="btns">
       ${qi > 0 ? `<button type="button" class="btn ghost dark" id="qback">${esc(t('qBack'))}</button>` : ''}
+      ${q.cv && !last ? `<button type="button" class="btn ghost dark" id="qskip">${esc(t('qSkip'))}</button>` : ''}
       <button type="button" class="btn" id="qnext" ${canNext ? '' : 'disabled'}>${esc(last ? t('qDone') : t('qNext'))}</button>
     </div>
   </section>`;
 }
 function bindQuiz() {
   const q = QUIZ[qi];
-  $('#opts').addEventListener('click', (e) => {
+  const box = $('#opts');
+  if (box) box.addEventListener('click', (e) => {
     const b = e.target.closest('.opt');
     if (!b) return;
     const v = b.dataset.v;
     if (q.multi) {
-      const i = draft.dirs.indexOf(v);
-      if (i >= 0) draft.dirs.splice(i, 1);
-      else if (draft.dirs.length < 3) draft.dirs.push(v);
-      else { draft.dirs.shift(); draft.dirs.push(v); }
+      const arr = draft[q.k];
+      const i = arr.indexOf(v);
+      if (i >= 0) arr.splice(i, 1);
+      else if (arr.length < q.multi) arr.push(v);
+      else { arr.shift(); arr.push(v); }
       render();
     } else {
       draft[q.k] = v;
@@ -441,15 +455,23 @@ function bindQuiz() {
       nextQ();
     }
   });
+  const tx = $('#qtext');
+  if (tx) {
+    tx.addEventListener('input', () => { draft[q.k] = tx.value; });
+    tx.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nextQ(); } });
+  }
   $('#qnext').addEventListener('click', nextQ);
   const back = $('#qback');
   if (back) back.addEventListener('click', () => { qi--; render(); });
+  const skip = $('#qskip');
+  if (skip) skip.addEventListener('click', () => { logEv('quiz_skip', q.k); qi++; render(); });
 }
 function nextQ() {
   const q = QUIZ[qi];
-  const ok = q.multi ? draft.dirs.length > 0 : draft[q.k] !== null;
+  const ok = q.cv || (q.multi ? draft[q.k].length > 0 : draft[q.k] !== null);
   if (!ok) return;
-  if (q.multi) logEv('quiz', 'dirs=' + draft.dirs.join(','));
+  if (q.multi) logEv('quiz', q.k + '=' + draft[q.k].join(','));
+  if (q.text) { draft[q.k] = String(draft[q.k] || '').trim().slice(0, q.text); logEv('quiz', q.k + (draft[q.k] ? '=filled' : '=empty')); } // текст в журнал не пишем
   if (qi < QUIZ.length - 1) { qi++; render(); return; }
   logEv('quiz_done', '');
   S.profile = draft;
@@ -516,6 +538,7 @@ function bindList() {
 }
 
 /* Карточка возможности и запись */
+const hrPhone = (o) => o.phone || CONFIG.testPhone || '';
 const isHh = (o) => (o.src || '').includes('hh.kz');
 // Название сайта-источника для подписей: hh.kz, zarplata.kz, knopka.kz
 const srcSite = (o) => { try { return new URL(o.src).hostname.replace(/^www\./, '').replace(/^karaganda\./, ''); } catch (e) { return ''; } };
@@ -524,7 +547,7 @@ let form = { name: '', when: 'any', phone: '', code: '', opp: '' };
 function vOpp(id) {
   const o = OPPS.find((x) => x.id === id);
   if (!o) return null;
-  if (form.opp !== id) form = { name: form.name, when: form.when, phone: o.phone || '', code: newCode(), opp: id };
+  if (form.opp !== id) form = { name: form.name, when: form.when, phone: hrPhone(o), code: newCode(), opp: id, cvAdd: form.cvAdd };
   const r = score(o, S.profile);
   const prev = S.apps.find((a) => a.opp === o.id);
   const perks = o.perks.map((k) => `<li>${esc(L(PERKS[k]))}</li>`).join('');
@@ -555,12 +578,13 @@ function vOpp(id) {
     ${CONFIG.aiUrl ? `<button type="button" class="btn ghost dark ai-prep" id="aiprep"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>${esc(t('aiPrep'))}</button>` : ''}
     ${o.company && o.src ? `<p class="links"><a class="link" target="_blank" rel="noopener" href="https://2gis.kz/karaganda/search/${encodeURIComponent(o.company)}">${esc(t('gisLink'))}</a></p>` : ''}
 
+    ${vCv(o)}
     <div class="apply" id="apply">
       <h3>${esc(t('applyTitle'))}</h3>
       ${prev ? `<p class="note ok">${esc(t('applyAgain', { code: prev.code }))} <a href="#apps" class="link">${esc(t('goApps'))}</a></p>` : ''}
       <div class="hr">
         <span class="lbl">${esc(t('hrTitle'))}</span>
-        ${o.phone ? `<a class="hrnum" href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>` : `<span class="hrnone">${esc(t('hrNone'))}</span>`}
+        ${o.phone ? `<a class="hrnum" href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>` : CONFIG.testPhone ? `<a class="hrnum" href="tel:+${esc(CONFIG.testPhone)}">+${esc(CONFIG.testPhone)}</a><span class="tagtest">${esc(t('phoneTest'))}</span><span class="hrnone">${esc(t('phoneTestNote'))}</span>` : `<span class="hrnone">${esc(t('hrNone'))}</span>`}
         <label for="hrphone">${esc(t('hrInput'))}</label>
         <input id="hrphone" type="tel" inputmode="tel" maxlength="18" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}">
       </div>
@@ -580,6 +604,10 @@ function vOpp(id) {
   </section>`;
 }
 function message(o) {
+  const c = (S.cv || {})[o.id];
+  return baseMessage(o) + (c && form.cvAdd !== false ? '\n\n' + c.text : '');
+}
+function baseMessage(o) {
   const p = S.profile;
   const name = form.name.trim().replace(/\s+/g, ' ');
   return t('msg', {
@@ -608,6 +636,7 @@ function bindOpp(id) {
     $('#demoNote').hidden = !!phoneDigits();
   };
   update();
+  bindCv(o, update);
   // «Назад» ведёт на экран, с которого открыли вакансию (history.back в окне Claude не работает)
   $('#back').addEventListener('click', (e) => { e.preventDefault(); goingBack = true; location.hash = backTo; });
   const src = $('#src');
@@ -914,8 +943,9 @@ function describe(e) {
   if (e.a === 'quiz') {
     const [k, v] = d.split('=');
     if (k === 'dirs') return (v || '').split(',').map((x) => (DIRS[x] ? L(DIRS[x]) : x)).join(', ');
-    const map = { goal: 'a2', exp: 'a3', sched: 'a4' }[k];
-    return map && t(map)[v] ? t(map)[v] : d;
+    const map = { goal: 'a2', exp: 'a3', sched: 'a4', edu: 'a5', skills: 'a7', traits: 'a8', langs: 'a9' }[k];
+    if (map && v) return (v || '').split(',').map((x) => t(map)[x] || x).join(', ');
+    return d;
   }
   if (e.a === 'status') {
     const [code, st] = d.split(':');
@@ -1319,6 +1349,8 @@ function render() {
     if (key === '#report') { const box = $('#report'); if (box) box.scrollIntoView(); }
   }
   if (r.name !== 'more') wipeArmed = false;
+  const fab = $('#aiFab');
+  if (fab && !ai.open) fab.hidden = aiHideHere();
 }
 
 /* ---------- Тема: светлая / тёмная ----------
@@ -1347,6 +1379,84 @@ $('#theme').addEventListener('click', () => {
 if (window.matchMedia) {
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+}
+
+/* ---------- Мини-резюме под вакансию ----------
+   ИИ вызывается только по кнопке (экономим бесплатный лимит). Готовое резюме хранится на телефоне (S.cv),
+   повторно не запрашивается. Если ИИ недоступен — резюме собирается по шаблону из ответов теста. */
+const hasCv = (p) => !!(p && (p.edu || p.spec || (p.skills || []).length || (p.traits || []).length || p.extra));
+function cvProfileText(p) {
+  const ru = (k, v) => (T.ru[k] || {})[v] || v;
+  return [
+    'Образование: ' + (p.edu ? ru('a5', p.edu) : 'не указано') + (p.spec ? ', специальность: ' + p.spec : ''),
+    'Опыт работы: ' + (p.exp === 'some' ? 'есть опыт или практика' : 'нет'),
+    'Интересы: ' + (p.dirs || []).map((x) => DIRS[x] ? DIRS[x].ru : x).join(', '),
+    'Навыки: ' + ((p.skills || []).map((x) => ru('a7', x)).join(', ') || 'не указаны'),
+    'Сильные стороны: ' + ((p.traits || []).map((x) => ru('a8', x)).join(', ') || 'не указаны'),
+    'Языки: ' + ((p.langs || []).map((x) => ru('a9', x)).join(', ') || 'не указаны'),
+    'Опыт вне работы: ' + (p.extra || 'нет'),
+    'График: ' + ru('a4', p.sched || 'full')
+  ].join('\n').slice(0, 700);
+}
+function cvLocal(o, p) {
+  const L2 = t('cvL');
+  const offer = [...(p.skills || []), ...(p.traits || [])].map((k) => t('cvOffer')[k]).filter(Boolean).slice(0, 4);
+  const lines = [
+    `${L2.about}: ${p.edu ? t('cvEdu')[p.edu] : ''}${p.spec ? ' (' + p.spec + ')' : ''}${p.edu || p.spec ? '. ' : ''}${t('expMsg')[p.exp || 'none']}.`,
+    offer.length ? `${L2.offer}: ${offer.join(', ')}.` : '',
+    (p.langs || []).length ? `${L2.langs}: ${p.langs.map((x) => t('a9')[x]).join(', ')}.` : '',
+    p.extra ? `${L2.extra}: ${p.extra}.` : '',
+    `${L2.why}: «${L(o.title)}», ${o.company || L(o.org)}.`
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+function vCv(o) {
+  const p = S.profile;
+  const c = (S.cv || {})[o.id];
+  let body;
+  if (!hasCv(p)) body = `<p>${esc(t('cvNeedQuiz'))}</p><a class="btn ghost dark" href="#quiz">${esc(t('cvQuiz'))}</a>`;
+  else body = `${c ? `<p class="msg cvtext" id="cvText">${esc(c.text)}</p>${c.local ? `<p class="muted small">${esc(t('cvLocal'))}</p>` : ''}
+      <label class="check"><input type="checkbox" id="cvAdd"${form.cvAdd !== false ? ' checked' : ''}> ${esc(t('cvAdd'))}</label>
+      <div class="btns"><button type="button" class="btn ghost dark" id="cvCopy">${esc(t('cvCopy'))}</button><button type="button" class="btn ghost dark" id="cvGo">${esc(t('cvAgain'))}</button></div>
+      <p class="muted small">${esc(t('cvNote'))}</p>`
+    : `<button type="button" class="btn ai-prep" id="cvGo"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>${esc(t('cvBtn'))}</button>`}`;
+  return `<div class="box cv" id="cv"><h3>${esc(t('cvTitle'))}</h3><p class="muted small">${esc(t('cvLead'))}</p>${body}</div>`;
+}
+async function makeCv(o) {
+  const p = S.profile;
+  const btn = $('#cvGo');
+  if (btn) { btn.disabled = true; btn.lastChild.textContent = t('cvWait'); }
+  logEv('cv_ask', o.id);
+  let text = '', local = false;
+  if (CONFIG.aiUrl && navigator.onLine !== false) {
+    for (let i = 0; i < 2 && !text; i++) {
+      try {
+        const ctl = window.AbortController ? new AbortController() : null;
+        const timer = setTimeout(() => ctl && ctl.abort(), 60000);
+        const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl ? ctl.signal : undefined,
+          body: JSON.stringify({ mode: 'resume', id: o.id, lang: S.lang, profile: cvProfileText(p), q: 'Составь мини-резюме для отклика на эту вакансию' }) });
+        const d = await r.json().catch(() => ({}));
+        clearTimeout(timer);
+        if (r.ok && d.answer) text = d.answer.replace(/\[([a-z]\d{2})\]/g, '').replace(/\*\*/g, '').trim();
+        else if (r.status < 500) break;
+      } catch (e) {}
+    }
+  }
+  if (!text) { text = cvLocal(o, p); local = true; logEv('cv_local', o.id); } else logEv('cv_ok', o.id);
+  S.cv = S.cv || {};
+  S.cv[o.id] = { text, local, ts: Date.now() };
+  const keys = Object.keys(S.cv);
+  if (keys.length > 20) delete S.cv[keys.sort((a, b) => S.cv[a].ts - S.cv[b].ts)[0]];
+  save();
+  if (route().id === o.id) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+function bindCv(o, update) {
+  const go = $('#cvGo');
+  if (go) go.addEventListener('click', () => makeCv(o));
+  const add = $('#cvAdd');
+  if (add) add.addEventListener('change', () => { form.cvAdd = add.checked; update(); });
+  const cp = $('#cvCopy');
+  if (cp) cp.addEventListener('click', () => { copy(S.cv[o.id].text); logEv('cv_copy', o.id); });
 }
 
 /* ---------- ИИ-помощник (чат) ----------
@@ -1382,10 +1492,12 @@ function aiTexts() {
   $('#aiNote').textContent = t('aiNote');
   aiDraw();
 }
+// На тесте и в режиме проверки кнопка чата не нужна и закрывает кнопки «Дальше» / «Пропустить»
+const aiHideHere = () => ['quiz', 'test'].includes(route().name);
 function aiToggle(open) {
   ai.open = open;
   $('#aiBox').hidden = !open;
-  $('#aiFab').hidden = open;
+  $('#aiFab').hidden = open || aiHideHere();
   document.body.classList.toggle('ai-on', open);
   if (open) { aiDraw(); logEv('ai_open'); setTimeout(() => $('#aiQ').focus(), 50); }
 }

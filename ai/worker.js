@@ -2,6 +2,7 @@
 // Привязка (binding) в настройках Worker: Workers AI, имя переменной AI.
 // Запрос: GET /?q=вопрос&lang=ru[&id=h02]  или  POST {"q":"...","lang":"ru"|"kk","id":"h02"}
 // Умеет: подбор вакансий и подготовку к собеседованию (5 вероятных вопросов + как отвечать).
+// Мини-резюме: POST {"mode":"resume","id":"h02","lang":"ru","profile":"ответы теста текстом"}
 // Вакансии Worker сам берёт с сайта (data.js) и обновляет раз в 30 минут.
 // Ответ: {"answer":"...","ids":["h02",...]}  или  {"error":"..."} с кодом 4xx/5xx.
 
@@ -68,6 +69,21 @@ const SYSTEM = (lang, DATA_DATE, VACANCIES) => `Ты помощник сайта
 ВАКАНСИИ:
 ${VACANCIES}`;
 
+const SYSTEM_CV = (lang, VACANCIES) => `Ты помогаешь выпускнику из Караганды написать мини-резюме для отклика на вакансию.
+Пиши на языке: ${lang === "kk" ? "казахский" : "русский"}, от первого лица, просто и уверенно, без канцелярита.
+Используй ТОЛЬКО данные выпускника из сообщения. Не придумывай опыт, места работы, образование, навыки, цифры и достижения, которых нет в данных.
+Если опыта нет, честно скажи, что опыта пока нет, и сделай упор на навыки, сильные стороны и готовность учиться.
+Не пиши имя, телефон, возраст и другие личные данные, не оставляй мест для них.
+Формат, ровно 4 блока, без заголовков-решёток и звёздочек:
+О себе: 1–2 предложения.
+Что могу предложить: 3 коротких пункта через точку с запятой, связанные с этой вакансией.
+Почему эта вакансия: 1 предложение, опирайся на должность и компанию из списка.
+Готов(а): 1 предложение про график и выход на работу.
+Всего не больше 6 строк.
+
+ВАКАНСИИ:
+${VACANCIES}`;
+
 // Простое ограничение: не больше 10 вопросов в минуту с одного адреса (в пределах одного сервера Cloudflare).
 const hits = new Map();
 function tooMany(ip) {
@@ -96,10 +112,10 @@ export default {
     const headers = cors(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
-    let q = "", lang = "ru", vid = "";
+    let q = "", lang = "ru", vid = "", mode = "", profile = "";
     const url = new URL(req.url);
     if (req.method === "POST") {
-      try { const b = await req.json(); q = String(b.q || ""); vid = String(b.id || ""); lang = b.lang === "kk" ? "kk" : "ru"; }
+      try { const b = await req.json(); q = String(b.q || ""); vid = String(b.id || ""); mode = String(b.mode || ""); profile = String(b.profile || "").slice(0, 700); lang = b.lang === "kk" ? "kk" : "ru"; }
       catch { return json({ error: "bad_json" }, 400, headers); }
     } else {
       q = url.searchParams.get("q") || "";
@@ -116,7 +132,9 @@ export default {
     const v = await getVacancies();
     // Если сайт передал код вакансии (кнопка «Подготовиться к собеседованию» в карточке), добавляем его к вопросу.
     if (/^[a-z]\d{2}$/.test(vid)) q = "Вакансия [" + vid + "]. " + q;
-    const messages = [{ role: "system", content: SYSTEM(lang, v.date, v.list) }, { role: "user", content: q }];
+    const messages = mode === "resume" && profile
+      ? [{ role: "system", content: SYSTEM_CV(lang, v.list) }, { role: "user", content: "Вакансия: " + (v.list.split("\n").find((l) => l.startsWith(vid + " |")) || "любая из списка") + "\nДанные выпускника:\n" + profile }]
+      : [{ role: "system", content: SYSTEM(lang, v.date, v.list) }, { role: "user", content: q }];
     let r, err = "";
     for (const extra of [{ chat_template_kwargs: { enable_thinking: false } }, {}]) {
       try { r = await env.AI.run(MODEL, { messages, max_tokens: 900, temperature: 0.2, ...extra }); break; }
