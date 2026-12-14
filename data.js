@@ -11,7 +11,7 @@ const CONFIG = {
   region: { ru: 'Карагандинская область', kk: 'Қарағанды облысы' },
   // Номер команды для заявок от работодателей и жалоб, формат 77001234567.
   adminPhone: '77003335023',
-  dataDate: '13.12.2026',
+  dataDate: '14.12.2026',
   // Вычеты из зарплаты работника по Налоговому кодексу РК 2026 и проезд.
   // ОПВ 10%, ВОСМС 2% (с дохода не выше 20 МЗП), ИПН 10% после вычета 30 МРП в месяц
   // (вычет — по заявлению работника у одного работодателя). Автобус Караганды: 100 ₸ по карте или QR.
@@ -93,8 +93,6 @@ const OPPS = [
     title: { ru: "Ученик мастера по ремонту холодильного оборудования", kk: "Тоңазытқыш жабдығын жөндеу шеберінің шәкірті" }, addr: "ул. Складская, 10/3", src: "https://karaganda.hh.kz/vacancy/140401157" },
   { id: 'h04', pub: '13.11.2026', type: 'job', tags: ['it'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 240000, payTo: 300000, per: 'month', net: false, phone: '', company: "X NET",
     title: { ru: "Специалист технической поддержки", kk: "Техникалық қолдау маманы" }, addr: "ул. Чкалова, 7/2", src: "https://karaganda.hh.kz/vacancy/138476092" },
-  { id: 'h05', pub: '26.11.2026', type: 'job', tags: ['it',  'finance'], dist: 'center', exp: 'none', sched: ['full'], perks: [], pay: 0, payTo: 0, per: 'month', net: null, phone: '', company: "WOOPPAY",
-    title: { ru: "Специалист поддержки пользователей", kk: "Пайдаланушыларды қолдау маманы" }, addr: "ул. Алалыкина, 12", src: "https://karaganda.hh.kz/vacancy/139878954" },
   { id: 'h06', pub: '28.11.2026', type: 'job', tags: ['tech'], dist: 'mikh', exp: 'none', sched: ['full'], perks: [], pay: 250000, payTo: 400000, per: 'month', net: true, phone: '', company: "СФТ Казахстан",
     title: { ru: "Специалист по сервису оборудования", kk: "Жабдық сервисі маманы" }, addr: "ул. Таттимбета, 18/2А", src: "https://karaganda.hh.kz/vacancy/137883972" },
   { id: 'h07', pub: '03.12.2026', type: 'job', tags: ['tech',  'it'], dist: 'old', exp: 'none', sched: ['full'], perks: [], pay: 200000, payTo: 400000, per: 'month', net: true, phone: '', company: "almaPLUS (Алма Телекоммуникейшнс)",
@@ -204,7 +202,7 @@ const LADDER = {
   ],
   logistics: [
     { lvl: 2, title: { ru: 'Логист', kk: 'Логист' }, company: 'ЭКСПРЕСС ТРАНСПОРТ', pay: 450000, payTo: 0, net: true, src: HH + '139541215' },
-    { lvl: 2, title: { ru: 'Менеджер по железнодорожному транспорту', kk: 'Темір жол көлігі жөніндегі менеджер' }, company: 'Евразиан Фудс', pay: 400000, payTo: 0, net: true, src: HH + '140246559' }
+    { lvl: 2, title: { ru: 'Приёмосдатчик (железнодорожная логистика)', kk: 'Қабылдаушы-тапсырушы (темір жол логистикасы)' }, company: 'Евразиан Фудс', pay: 400000, payTo: 0, net: true, src: HH + '140246559' }
   ],
   food: [
     { lvl: 2, title: { ru: 'Кондитер-технолог', kk: 'Кондитер-технолог' }, company: 'Food group-K', pay: 450000, payTo: 0, net: true, src: HH + '140334291' },
@@ -214,7 +212,6 @@ const LADDER = {
   ],
   office: [
     { lvl: 2, title: { ru: 'Офис-менеджер', kk: 'Офис-менеджер' }, company: 'Asia FerroAlloys', pay: 350000, payTo: 0, net: true, src: HH + '140120689' },
-    { lvl: 2, title: { ru: 'Менеджер по сопровождению сделок', kk: 'Мәмілелерді сүйемелдеу менеджері' }, company: 'CMK GROUP', pay: 350000, payTo: 400000, net: false, src: HH + '140246032' },
     { lvl: 3, title: { ru: 'Категорийный менеджер', kk: 'Санат менеджері' }, company: 'Алып-2008', pay: 0, payTo: 700000, net: true, src: HH + '139514876' },
     { lvl: 3, title: { ru: 'HR-менеджер', kk: 'HR-менеджер' }, company: 'Optimus kz', pay: 600000, payTo: 0, net: false, src: HH + '139508910' }
   ]
