@@ -1488,8 +1488,8 @@ function aiFormat(text) {
 function aiDraw() {
   const box = $('#aiLog');
   if (!box) return;
-  const hello = `<p class="ai-m bot">${esc(t('aiHello'))}</p>`;
-  const chips = ai.msgs.length ? '' : `<div class="chips ai-chips">${t('aiChips').map((c, i) => `<button type="button" class="chip" data-aq="${i}">${esc(c)}</button>`).join('')}</div>`;
+  const hello = `<p class="ai-m bot">${esc(t(aiCtx() ? 'aiHelloP' : 'aiHello'))}</p>`;
+  const chips = ai.msgs.length ? '' : `<div class="chips ai-chips">${aiChipList().map((c, i) => `<button type="button" class="chip" data-aq="${i}">${esc(c)}</button>`).join('')}</div>`;
   box.innerHTML = hello + chips + ai.msgs.map((m) => `<p class="ai-m ${m.who}${m.err ? ' err' : ''}">${m.who === 'bot' && !m.err ? aiFormat(m.text) : esc(m.text)}</p>`).join('') +
     (ai.busy ? `<p class="ai-m bot wait">${esc(t('aiWait'))}</p>` : '');
   box.scrollTop = box.scrollHeight;
@@ -1516,6 +1516,17 @@ function aiToggle(open) {
   document.body.classList.toggle('ai-on', open);
   if (open) { aiDraw(); logEv('ai_open'); setTimeout(() => $('#aiQ').focus(), 50); }
 }
+// Результаты теста для ИИ: коротко, без личных данных. Сервер принимает до 300 знаков, поэтому
+// контекст сжат, а лучшие вакансии по тесту передаём кодами, например [m01].
+const AI_RU = { goal: { job: 'работа', intern: 'стажировка', part: 'подработка', look: 'знакомство с компаниями' }, exp: { none: 'нет', some: 'есть' }, sched: { full: 'полный день', shift: 'смены/вахта', part: 'неполный день' } };
+function aiCtx() {
+  const p = S.profile;
+  if (!p || !p.dirs || !p.dirs.length) return '';
+  const top = OPPS.map((o) => ({ o, r: score(o, p) })).filter((x) => x.r.pct >= 50).sort((a, b) => b.r.s - a.r.s).slice(0, 5).map((x) => '[' + x.o.id + ']');
+  return 'Мой тест: ' + p.dirs.map((d) => DIRS[d] ? DIRS[d].ru : d).join(', ') + '; цель ' + (AI_RU.goal[p.goal] || '-') + '; опыт ' + (AI_RU.exp[p.exp] || '-') +
+    '; график ' + (AI_RU.sched[p.sched] || '-') + '.' + (top.length ? ' Лучшие по тесту: ' + top.join(' ') + '.' : '') + ' Вопрос: ';
+}
+const aiChipList = () => (S.profile && S.profile.dirs && S.profile.dirs.length ? [t('aiChipTest')] : []).concat(t('aiChips'));
 async function aiAsk(q, vid) {
   q = String(q || '').trim().slice(0, 300);
   if (!q || ai.busy) return;
@@ -1531,7 +1542,7 @@ async function aiAsk(q, vid) {
     const ctl = window.AbortController ? new AbortController() : null;
     const timer = setTimeout(() => ctl && ctl.abort(), 60000);
     try {
-      const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, lang: S.lang, id: vid || '' }), signal: ctl ? ctl.signal : undefined });
+      const r = await fetch(CONFIG.aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: vid ? q : (aiCtx() + q).slice(0, 300), lang: S.lang, id: vid || '' }), signal: ctl ? ctl.signal : undefined });
       const d = await r.json().catch(() => ({}));
       clearTimeout(timer);
       if (r.ok && d.answer) { ai.msgs.push({ who: 'bot', text: d.answer }); logEv('ai_ok', (d.ids || []).join(',')); fail = ''; break; }
@@ -1570,7 +1581,7 @@ function aiInit() {
   $('#aiForm').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#aiQ').value; $('#aiQ').value = ''; aiAsk(q); });
   $('#aiLog').addEventListener('click', (e) => {
     const c = e.target.closest('[data-aq]');
-    if (c) aiAsk(t('aiChips')[+c.dataset.aq]);
+    if (c) aiAsk(aiChipList()[+c.dataset.aq]);
     const a = e.target.closest('.ai-opp');
     if (a) { logEv('ai_link', a.getAttribute('href').slice(5)); if (window.innerWidth < 720) aiToggle(false); }
   });
