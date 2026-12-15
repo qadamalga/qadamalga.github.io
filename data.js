@@ -17,7 +17,7 @@ const CONFIG = {
   // WhatsApp и звонок на них не открываются, отклик засчитывается как демо. Настоящий номер HR вписывается в поле phone
   // вакансии только с согласия компании. false — демо-номера не показываются.
   fakePhones: true,
-  dataDate: '14.12.2026',
+  dataDate: '15.12.2026',
   // Вычеты из зарплаты работника по Налоговому кодексу РК 2026 и проезд.
   // ОПВ 10%, ВОСМС 2% (с дохода не выше 20 МЗП), ИПН 10% после вычета 30 МРП в месяц
   // (вычет — по заявлению работника у одного работодателя). Автобус Караганды: 100 ₸ по карте или QR.
@@ -132,8 +132,6 @@ const OPPS = [
     title: { ru: "Оператор станка с ЧПУ", kk: "СББ станогының операторы" }, addr: "ул. Хайруллы Кабжанова, 82", src: "https://karaganda.hh.kz/vacancy/140363627" },
   { id: 'h22', pub: '10.12.2026', type: 'job', tags: ['industry'], dist: 'prish', exp: 'some', sched: ['full'], perks: [], pay: 336000, payTo: 400000, per: 'month', net: true, phone: '', company: "Karadel Mechanics",
     title: { ru: "Оператор плазменной резки на заводе металлоконструкций", kk: "Металл конструкциялары зауытындағы плазмалық кесу операторы" }, addr: "018-й учётный квартал, 226", src: "https://karaganda.hh.kz/vacancy/140007061" },
-  { id: 'h23', pub: '23.11.2026', type: 'job', tags: ['industry'], dist: 'old', exp: 'some', sched: ['full'], perks: [], pay: 330000, payTo: 0, per: 'month', net: true, phone: '', company: "Kaz-metiz",
-    title: { ru: "Специалист по качеству (метизный завод)", kk: "Сапа жөніндегі маман (метиз зауыты)" }, addr: "учётный квартал 042", src: "https://karaganda.hh.kz/vacancy/139757076" },
   { id: 'h24', pub: '11.12.2026', type: 'job', tags: ['food'], dist: 'center', exp: 'some', sched: ['full'], perks: [], pay: 250000, payTo: 0, per: 'month', net: true, phone: '', company: "BEST MILL",
     title: { ru: "Лаборант по качеству зерна и муки", kk: "Астық пен ұн сапасы зертханашысы" }, addr: "ул. Григория Потанина", src: "https://karaganda.hh.kz/vacancy/134510786" },
   { id: 'h25', pub: '11.12.2026', type: 'job', tags: ['industry'], dist: 'uv', exp: 'some', sched: ['full'], perks: [], pay: 390000, payTo: 500000, per: 'month', net: false, phone: '', company: "Карагандинский фармацевтический комплекс",
@@ -196,7 +194,6 @@ OPPS.forEach((o) => { if (!o.org) o.org = { ru: o.company, kk: o.company }; });
 const HH = 'https://karaganda.hh.kz/vacancy/';
 const LADDER = {
   industry: [
-    { lvl: 2, title: { ru: 'Специалист по качеству', kk: 'Сапа жөніндегі маман' }, company: 'Kaz-metiz', pay: 330000, payTo: 0, net: true, src: HH + '139757076' },
     { lvl: 2, title: { ru: 'Сервисный инженер-механик (вахта 15/15)', kk: 'Сервистік инженер-механик (вахта 15/15)' }, company: 'ZOOMLION CENTRAL ASIA', pay: 700000, payTo: 0, net: false, src: HH + '140303717' },
     { lvl: 3, title: { ru: 'Начальник производственного цеха', kk: 'Өндірістік цех бастығы' }, company: 'Karadel Mechanics', pay: 700000, payTo: 0, net: true, src: HH + '139646110' },
     { lvl: 3, title: { ru: 'Технолог производства', kk: 'Өндіріс технологы' }, company: 'ЦентрСнабСтрой', pay: 500000, payTo: 0, net: true, src: HH + '139610780' }
@@ -232,7 +229,6 @@ const LADDER = {
     { lvl: 3, title: { ru: 'Старший повар', kk: 'Аға аспаз' }, company: 'Well.kz', pay: 350000, payTo: 400000, net: true, src: HH + '140193529' }
   ],
   office: [
-    { lvl: 2, title: { ru: 'Офис-менеджер', kk: 'Офис-менеджер' }, company: 'Asia FerroAlloys', pay: 350000, payTo: 0, net: true, src: HH + '140120689' },
     { lvl: 3, title: { ru: 'Категорийный менеджер', kk: 'Санат менеджері' }, company: 'Алып-2008', pay: 0, payTo: 700000, net: true, src: HH + '139514876' },
     { lvl: 3, title: { ru: 'HR-менеджер', kk: 'HR-менеджер' }, company: 'Optimus kz', pay: 600000, payTo: 0, net: false, src: HH + '139508910' }
   ]
