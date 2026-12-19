@@ -17,7 +17,7 @@ const CONFIG = {
   // WhatsApp и звонок на них не открываются, отклик засчитывается как демо. Настоящий номер HR вписывается в поле phone
   // вакансии только с согласия компании. false — демо-номера не показываются.
   fakePhones: true,
-  dataDate: '18.12.2026',
+  dataDate: '19.12.2026',
   // Вычеты из зарплаты работника по Налоговому кодексу РК 2026 и проезд.
   // ОПВ 10%, ВОСМС 2% (с дохода не выше 20 МЗП), ИПН 10% после вычета 30 МРП в месяц
   // (вычет — по заявлению работника у одного работодателя). Автобус Караганды: 100 ₸ по карте или QR.
@@ -195,7 +195,6 @@ const HH = 'https://karaganda.hh.kz/vacancy/';
 const LADDER = {
   industry: [
     { lvl: 2, title: { ru: 'Сервисный инженер-механик (вахта 15/15)', kk: 'Сервистік инженер-механик (вахта 15/15)' }, company: 'ZOOMLION CENTRAL ASIA', pay: 700000, payTo: 0, net: false, src: HH + '140303717' },
-    { lvl: 3, title: { ru: 'Начальник производственного цеха', kk: 'Өндірістік цех бастығы' }, company: 'Karadel Mechanics', pay: 700000, payTo: 0, net: true, src: HH + '139646110' },
   ],
   mining: [
     { lvl: 3, title: { ru: 'Главный механик', kk: 'Бас механик' }, company: 'KazMiningSolutions', pay: 600000, payTo: 1000000, net: true, src: HH + '140335043' },
@@ -203,7 +202,6 @@ const LADDER = {
   ],
   tech: [
     { lvl: 2, title: { ru: 'Сервисный инженер-механик (вахта 15/15)', kk: 'Сервистік инженер-механик (вахта 15/15)' }, company: 'ZOOMLION CENTRAL ASIA', pay: 700000, payTo: 0, net: false, src: HH + '140303717' },
-    { lvl: 3, title: { ru: 'Мастер электромонтажного участка', kk: 'Электр монтаждау учаскесінің шебері' }, company: 'НС Система', pay: 450000, payTo: 500000, net: true, src: HH + '139644752' },
     { lvl: 3, title: { ru: 'Главный механик', kk: 'Бас механик' }, company: 'KazMiningSolutions', pay: 600000, payTo: 1000000, net: true, src: HH + '140335043' }
   ],
   it: [
@@ -220,7 +218,6 @@ const LADDER = {
   ],
   food: [
     { lvl: 2, title: { ru: 'Кондитер-технолог', kk: 'Кондитер-технолог' }, company: 'Food group-K', pay: 450000, payTo: 0, net: true, src: HH + '140334291' },
-    { lvl: 2, title: { ru: 'Технолог кулинарии', kk: 'Аспаздық өнімдер технологы' }, company: 'АНТАРЕС 7', pay: 550000, payTo: 650000, net: true, src: HH + '139660257' },
     { lvl: 3, title: { ru: 'Руководитель кулинарного цеха и пекарни', kk: 'Аспаздық цех пен наубайхана жетекшісі' }, company: 'Людмила-KZ (ТМ «Аян»)', pay: 0, payTo: 500000, net: false, src: HH + '139864370' },
     { lvl: 3, title: { ru: 'Старший повар', kk: 'Аға аспаз' }, company: 'Well.kz', pay: 350000, payTo: 400000, net: true, src: HH + '140193529' }
   ],
